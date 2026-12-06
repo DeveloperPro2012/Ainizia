@@ -1,0 +1,14 @@
+node_modules
+.next
+next-env.d.ts
+*.tsbuildinfo
+.env*.local
+
+# segreti e file locali
+.env
+.env.*
+!.env.example
+.DS_Store
+.impeccable/
+supabase/.temp
+supabase/.branches
