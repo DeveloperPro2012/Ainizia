@@ -1,4 +1,5 @@
 import { buildReport } from "./report";
+import { currentPlan } from "./plan";
 import type { Report } from "./report";
 import type { Answers } from "./questions";
 
@@ -6,5 +7,6 @@ import type { Answers } from "./questions";
 // (il testo Markdown e' in report.markdown). Oggi il report si costruisce dalle
 // risposte, senza AI. In futuro basta sostituire questa funzione.
 export async function generateReport(answers: Answers): Promise<Report> {
-  return buildReport(answers);
+  // Il piano si legge qui, sul server: Free e ospiti ricevono solo il primo prompt a passi.
+  return buildReport(answers, await currentPlan());
 }

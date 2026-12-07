@@ -448,6 +448,44 @@ export default function Wizard({ questions, logos, projectId, initialAnswers }: 
               </div>
             </section>
 
+            <section className="prompt-area">
+              <h2>Prompt a passi</h2>
+              <p className="help">
+                Un prompt per ogni passo. Incollali uno alla volta, anche in una sessione nuova: l&apos;Agent riparte dal file PROJECT_STATE.md, dove non finiscono mai chiavi o password.
+              </p>
+              {r.steps.map((st) => (
+                <div className="prompt-sheet" key={st.n}>
+                  <div className="prompt-bar">
+                    <strong>
+                      Passo {st.n} di {st.total}: {st.title}
+                    </strong>
+                    <CopyButton primary={st.n === 1} text={st.prompt} label="Copia il passo" />
+                  </div>
+                  <details>
+                    <summary>Mostra il prompt</summary>
+                    <p className="prompt-text">{st.prompt}</p>
+                  </details>
+                </div>
+              ))}
+              {r.lockedSteps.length > 0 && (
+                <div className="prompt-sheet">
+                  <div className="prompt-bar">
+                    <strong>Gli altri {r.lockedSteps.length} passi sono inclusi nel piano Pro</strong>
+                    <a className="btn" href="/prezzi">
+                      Vedi i piani
+                    </a>
+                  </div>
+                  <ol className="plain">
+                    {r.lockedSteps.map((x) => (
+                      <li key={x.n} value={x.n}>
+                        {x.title}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </section>
+
             <section className="card">
               <h2>Stack consigliato</h2>
               <ul className="stack">

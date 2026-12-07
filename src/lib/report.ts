@@ -5,6 +5,7 @@ import {
   visibleQuestions,
 } from "./questions";
 import { Logo, getLogo } from "./logos";
+import { buildStepPrompts, type StepPrompt } from "./step-prompts";
 
 export type StackItem = {
   name: string;
@@ -24,12 +25,16 @@ export type Decision = {
   value: string;
   why: string;
 };
+export type Plan = "free" | "pro";
 export type Report = {
   type: string;
   typeLabel: string;
   summary: { label: string; value: string }[];
   decisions: Decision[];
   accounts: Account[];
+  // Prompt a passi: tutti per Pro, solo il primo per Free e ospiti.
+  steps: StepPrompt[];
+  lockedSteps: { n: number; title: string }[];
   stack: StackItem[];
   features: string[];
   warnings: string[];
@@ -207,7 +212,7 @@ const cap = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 type Stk = { it: StackItem; en: string };
 type Dec = { it: Decision; en: string };
 
-export function buildReport(answers: Answers): Report {
+export function buildReport(answers: Answers, plan: Plan = "free"): Report {
   const type = String(answers.type ?? "");
   const s = (id: string) =>
     typeof answers[id] === "string" ? (answers[id] as string) : "";
@@ -428,6 +433,14 @@ export function buildReport(answers: Answers): Report {
         "Statistiche semplici e rispettose della privacy.",
         "Plausible Analytics (privacy-friendly)",
         [login ? "NEXT_PUBLIC_PLAUSIBLE_DOMAIN" : "PUBLIC_PLAUSIBLE_DOMAIN"],
+      );
+    if (hasForm)
+      add(
+        "Resend",
+        "Invio delle richieste del modulo",
+        "Le richieste arrivano al tuo indirizzo, spedite da una funzione sul server: nessuna chiave nel browser.",
+        "Resend to email the contact form requests, called from a server-side function (never from the browser)",
+        ["RESEND_API_KEY", "EMAIL_FROM", "EMAIL_TO"],
       );
     if (control.includes("errors"))
       add(
@@ -918,12 +931,23 @@ export function buildReport(answers: Answers): Report {
       `Roles: ${roles === "single" ? "a single role, user, who sees only their own data" : roles === "admin" ? "two roles, user and admin; the admin is me only, assigned by hand, and cannot see users' private data" : "each company has its own space with owner and member roles; one company never sees another's data"}. If the idea mentions other kinds of people, ask me to name them and say what each can see.`,
     );
   }
+  if (login && roles && roles !== "single" && (type === "webapp" || type === "mobile"))
+    dec(
+      "Cliente finale",
+      health
+        ? "Il cliente finale ha un suo account con email e password, perché i dati sono sensibili e devono restare protetti."
+        : "Il cliente finale non ha un account: vede solo il suo contenuto da un link privato, con un codice casuale che il tuo cliente può rigenerare.",
+      "Se il tuo prodotto è usato da persone che non lo pagano (per esempio i clienti dei tuoi clienti), serve decidere se hanno un account. Senza account è più semplice da costruire, con account è più sicuro.",
+      health
+        ? "End customer: the end customer has their own account with email and password, because the data is sensitive and must stay protected."
+        : "End customer: the end customer has no account. They see only their own content through a private link with a random code that the paying customer can regenerate.",
+    );
   if (type === "sito" && hasForm)
     dec(
       "Dove arrivano le richieste del modulo",
-      "Per email a un tuo indirizzo: [TUA EMAIL]. Con protezione anti-spam e una casella di consenso privacy. Il sito non salva le richieste.",
+      "Per email a un tuo indirizzo: [TUA EMAIL], inviate con Resend da una funzione sul server. Con un campo trappola anti-spam e una casella di consenso privacy. Il sito non salva le richieste.",
       "Senza una scelta il modulo resta solo grafico e non invia niente.",
-      "Contact form: requests are sent by email to [YOUR EMAIL ADDRESS], with spam protection and a privacy consent checkbox. The site does not store the requests.",
+      "Contact form: requests are sent by email to [YOUR EMAIL ADDRESS] with Resend, from a server-side function. Use a hidden honeypot field against spam, and a privacy consent checkbox. The site does not store the requests.",
     );
   if (type === "sito")
     dec(
@@ -1036,6 +1060,20 @@ export function buildReport(answers: Answers): Report {
       ]
     : [];
 
+  const allSteps = buildStepPrompts({
+    idea,
+    typeEn: typeEn.charAt(0).toUpperCase() + typeEn.slice(1),
+    lang,
+    uiLine,
+    stackEn,
+    decisionsEn: decEn,
+    constraints: cons,
+    features,
+    envLines,
+  });
+  const steps = plan === "pro" ? allSteps : allSteps.slice(0, 1);
+  const lockedSteps = allSteps.slice(steps.length).map((x) => ({ n: x.n, title: x.title }));
+
   const promptCodex = [
     "Project brief",
     "",
@@ -1125,6 +1163,11 @@ export function buildReport(answers: Answers): Report {
   for (const l of envLinesIt) md.push(l);
   md.push("", "Prompt per Codex", "", promptCodex);
   md.push("", "Prompt per ChatGPT", "", promptChatGPT, "");
+  md.push("", "Prompt a passi", "");
+  md.push("Un prompt per ogni passo. Incollali uno alla volta, anche in una sessione nuova: l'Agent riparte dal file PROJECT_STATE.md. Nel file non finiscono mai chiavi o password.", "");
+  for (const st of steps) md.push(`Passo ${st.n} di ${st.total}: ${st.title}`, "", st.prompt, "");
+  if (lockedSteps.length)
+    md.push(`Gli altri ${lockedSteps.length} passi (${lockedSteps.map((x) => x.n).join(", ")}) sono inclusi nel piano Pro.`, "");
 
   return {
     type,
@@ -1132,6 +1175,8 @@ export function buildReport(answers: Answers): Report {
     summary,
     decisions: decs.map((d) => d.it),
     accounts,
+    steps,
+    lockedSteps,
     stack: stk.map((x) => x.it),
     features: features.map((f) => f.it),
     warnings,
