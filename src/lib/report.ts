@@ -13,10 +13,23 @@ export type StackItem = {
   setup: string[];
   logo: Logo;
 };
+export type Account = {
+  name: string;
+  cost: string;
+  keys: string;
+  when: string;
+};
+export type Decision = {
+  topic: string;
+  value: string;
+  why: string;
+};
 export type Report = {
   type: string;
   typeLabel: string;
   summary: { label: string; value: string }[];
+  decisions: Decision[];
+  accounts: Account[];
   stack: StackItem[];
   features: string[];
   warnings: string[];
@@ -151,7 +164,48 @@ function setupSteps(name: string): string[] {
   ];
 }
 
+// Account e chiavi da preparare, nell'ordine in cui conviene crearli.
+// I costi sono indicativi: vanno verificati sul sito del servizio prima di pagare.
+const ACCOUNTS: { name: string; cost: string; keys: string; when: string }[] = [
+  { name: "GitHub", cost: "Gratis, repository privati inclusi.", keys: "Account e un repository privato.", when: "Subito, prima del passo 1" },
+  { name: "Vercel", cost: "Gratis per provare. Quando incassi serve il piano a pagamento.", keys: "Account collegato a GitHub. Nessuna chiave da copiare.", when: "Subito, prima del passo 1" },
+  { name: "Cloudflare", cost: "Gratis per un sito statico.", keys: "Account e un progetto Pages collegato al repository.", when: "Alla pubblicazione" },
+  { name: "Shopify", cost: "Abbonamento mensile, con prova gratuita (da verificare).", keys: "Account e negozio creato.", when: "Subito, prima del passo 1" },
+  { name: "Expo", cost: "Gratis per iniziare, le build nel cloud hanno dei limiti.", keys: "Account Expo.", when: "Subito, prima del passo 1" },
+  { name: "Supabase", cost: "Gratis per provare. Per un prodotto vero serve il piano a pagamento.", keys: "Indirizzo del progetto, chiave pubblica e chiave service role (quest'ultima mai nel browser).", when: "Prima del database" },
+  { name: "Stripe", cost: "Nessun canone. Commissione su ogni pagamento ricevuto.", keys: "Chiave segreta di test e segreto del webhook. Solo modalità di prova.", when: "Prima dei pagamenti" },
+  { name: "RevenueCat", cost: "Gratis fino a una soglia di incasso, poi una percentuale (da verificare).", keys: "Chiave API.", when: "Prima dei pagamenti" },
+  { name: "Resend", cost: "Piano gratuito limitato, poi a pagamento. Per scrivere da un tuo indirizzo serve un dominio tuo.", keys: "Chiave API e indirizzo del mittente.", when: "Prima delle email" },
+  { name: "Anthropic", cost: "A consumo, con carta. Imposta subito un limite di spesa.", keys: "Chiave API.", when: "Prima dell'AI" },
+  { name: "ElevenLabs", cost: "Piano gratuito limitato, poi a pagamento.", keys: "Chiave API.", when: "Prima della voce" },
+  { name: "Google", cost: "Gratis per l'uso normale delle API Google (da verificare).", keys: "ID e segreto OAuth, creati nella console Google Cloud.", when: "Prima del collegamento a Google" },
+  { name: "Trigger.dev", cost: "Piano gratuito, poi a pagamento.", keys: "Chiave segreta del progetto.", when: "Prima dei lavori in background" },
+  { name: "Fornitore SMS o WhatsApp", cost: "A pagamento, un costo per ogni messaggio.", keys: "Chiave API del fornitore.", when: "Prima dei messaggi" },
+  { name: "Sentry", cost: "Piano gratuito, poi a pagamento.", keys: "DSN del progetto.", when: "Prima del monitoraggio errori" },
+  { name: "Plausible Analytics", cost: "A pagamento, con prova gratuita (da verificare).", keys: "Il sito registrato nel pannello, con il suo dominio.", when: "Prima delle statistiche" },
+  { name: "Account sviluppatore Apple", cost: "Circa 99 dollari l'anno (da verificare).", keys: "Account Apple Developer.", when: "Prima della pubblicazione" },
+  { name: "Account sviluppatore Google Play", cost: "Circa 25 dollari una tantum (da verificare).", keys: "Account Google Play Console.", when: "Prima della pubblicazione" },
+  { name: "Chrome Web Store", cost: "Quota una tantum di circa 5 dollari (da verificare).", keys: "Account sviluppatore.", when: "Prima della pubblicazione" },
+  { name: "Dominio", cost: "In genere pochi euro l'anno.", keys: "Nome del dominio, registrato da te.", when: "Alla pubblicazione" },
+];
+
+const HEALTH_RE =
+  /salute|sanit|medic|pazient|infortun|fisioterap|riabilit|terapi|diagnos|malatt|allergi|farmac|clinic|ospedal|sintom|dolor|psicolog|psichiatr|health|patient|injur|physio|therap|symptom|disease|diagnos/i;
+const FORM_RE = /modulo|\bform\b|richiest[ae] di|prenot|newsletter|iscrizion|booking/i;
+
+function googleServices(idea: string): string[] {
+  const out: string[] = [];
+  if (/gmail|casell[ae] (di )?posta/i.test(idea)) out.push("Gmail");
+  if (/google sheets?|\bsheets?\b|foglio (google|di calcolo)|spreadsheet/i.test(idea)) out.push("Google Sheets");
+  if (/calendar|calendario/i.test(idea)) out.push("Google Calendar");
+  if (/\bdrive\b|google docs/i.test(idea)) out.push("Google Drive");
+  return out;
+}
+
+const cap = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+
 type Stk = { it: StackItem; en: string };
+type Dec = { it: Decision; en: string };
 
 export function buildReport(answers: Answers): Report {
   const type = String(answers.type ?? "");
@@ -174,6 +228,11 @@ export function buildReport(answers: Answers): Report {
   const multiLang = s("languages") === "multi";
   const roles = s("roles");
   const invite = s("signup") === "invite";
+  const ideaRaw = (s("idea") || "").trim();
+  const health = HEALTH_RE.test(ideaRaw);
+  const hasForm = FORM_RE.test(ideaRaw);
+  const gSvc = googleServices(ideaRaw);
+  const isSensitive = sensitive || health;
 
   const stk: Stk[] = [];
   const env: string[] = [];
@@ -191,7 +250,7 @@ export function buildReport(answers: Answers): Report {
     stk.push({ it: { name, role, why, setup: setupSteps(name), logo: getLogo(name) }, en });
     env.push(...vars);
   };
-  const feat = (it: string, en: string) => features.push({ it, en });
+  const feat = (it: string, en: string) => features.push({ it: cap(it), en: cap(en) });
   const hasStack = (name: string) => stk.some((x) => x.it.name === name);
 
   const pub =
@@ -201,16 +260,18 @@ export function buildReport(answers: Answers): Report {
         ? "NEXT_PUBLIC_"
         : "";
 
-  const supabaseVars = [
-    `${pub}SUPABASE_URL`,
-    `${pub}SUPABASE_PUBLISHABLE_KEY`,
-    "SUPABASE_SERVICE_ROLE_KEY (server only)",
-  ];
-  const stripeVars = [
-    "STRIPE_SECRET_KEY",
-    "STRIPE_WEBHOOK_SECRET",
-    `${pub}STRIPE_PUBLISHABLE_KEY`,
-  ];
+  // L'automazione parla col database solo dal server: la chiave pubblica non serve.
+  const supabaseVars =
+    type === "automazione"
+      ? ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY (server only)"]
+      : [
+          `${pub}SUPABASE_URL`,
+          `${pub}SUPABASE_PUBLISHABLE_KEY`,
+          "SUPABASE_SERVICE_ROLE_KEY (server only)",
+        ];
+  // Si usano Checkout e il portale ospitati da Stripe: nessuna chiave pubblica nel browser.
+  const stripeVars = ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"];
+  const appUrlVars = type === "webapp" || (type === "sito" && login) ? ["APP_URL"] : [];
 
   // ---------- Stack per tipo ----------
   if (type === "webapp") {
@@ -250,8 +311,8 @@ export function buildReport(answers: Answers): Report {
             ? "Abbonamenti"
             : "Fatturazione a consumo",
         "Gestisce carte, ricevute e addebiti ricorrenti senza che tu tocchi dati di carta.",
-        `Stripe for ${s("payments") === "once" ? "one-time payments" : s("payments") === "subscription" ? "subscriptions" : "usage-based billing"} (Checkout, webhooks, customer portal)`,
-        stripeVars,
+        `Stripe for ${s("payments") === "once" ? "one-time payments" : s("payments") === "subscription" ? "subscriptions" : "usage-based billing"} (hosted Checkout, webhooks, customer portal)`,
+        [...stripeVars, ...appUrlVars],
       );
     if (comms.includes("email") || s("login") === "magic" || payments)
       add(
@@ -259,7 +320,7 @@ export function buildReport(answers: Answers): Report {
         "Email transazionali",
         "Per link di accesso, ricevute e promemoria con un solo servizio.",
         "Resend for transactional email",
-        ["RESEND_API_KEY"],
+        ["RESEND_API_KEY", "EMAIL_FROM", ...appUrlVars],
       );
     if (aiText)
       add(
@@ -296,9 +357,9 @@ export function buildReport(answers: Answers): Report {
     if (integrations.includes("google"))
       add(
         "Google",
-        "Calendar, Drive o Gmail",
+        gSvc.length ? gSvc.join(", ") : "Calendar, Drive o Gmail",
         "Accesso ai dati Google dell'utente con il suo consenso (OAuth).",
-        "Google APIs with OAuth consent",
+        `Google APIs with OAuth consent${gSvc.length ? ` (${gSvc.join(", ")})` : ""}`,
         ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
       );
     if (control.includes("stats"))
@@ -307,6 +368,7 @@ export function buildReport(answers: Answers): Report {
         "Statistiche",
         "Statistiche semplici e rispettose della privacy, senza banner cookie in molti casi.",
         "Plausible Analytics (privacy-friendly)",
+        ["NEXT_PUBLIC_PLAUSIBLE_DOMAIN"],
       );
     if (control.includes("errors"))
       add(
@@ -365,6 +427,7 @@ export function buildReport(answers: Answers): Report {
         "Statistiche",
         "Statistiche semplici e rispettose della privacy.",
         "Plausible Analytics (privacy-friendly)",
+        [login ? "NEXT_PUBLIC_PLAUSIBLE_DOMAIN" : "PUBLIC_PLAUSIBLE_DOMAIN"],
       );
     if (control.includes("errors"))
       add(
@@ -463,7 +526,7 @@ export function buildReport(answers: Answers): Report {
         "Email transazionali",
         "Per link di accesso e ricevute.",
         "Resend for transactional email, sent from a server function",
-        ["RESEND_API_KEY"],
+        ["RESEND_API_KEY", "EMAIL_FROM"],
       );
     if (aiText)
       add(
@@ -549,7 +612,7 @@ export function buildReport(answers: Answers): Report {
         "Email",
         "Per inviare messaggi dall'automazione.",
         "Resend for outgoing email",
-        ["RESEND_API_KEY"],
+        ["RESEND_API_KEY", "EMAIL_FROM", "EMAIL_TO"],
       );
     if (aiText)
       add(
@@ -570,10 +633,15 @@ export function buildReport(answers: Answers): Report {
     if (integrations.includes("google"))
       add(
         "Google",
-        "Calendar, Drive o Gmail",
+        gSvc.length ? gSvc.join(", ") : "Calendar, Drive o Gmail",
         "Accesso ai servizi Google con OAuth.",
-        "Google APIs with OAuth",
-        ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+        `Google APIs with OAuth${gSvc.length ? ` (${gSvc.join(", ")})` : ""}`,
+        [
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_REFRESH_TOKEN",
+          ...(gSvc.includes("Google Sheets") ? ["GOOGLE_SHEET_ID"] : []),
+        ],
       );
   }
 
@@ -651,11 +719,12 @@ export function buildReport(answers: Answers): Report {
     if (realtime) feat("Aggiornamenti in tempo reale.", "Real-time updates.");
     if (aiText || aiVoice) feat("Integrazione AI, sempre da funzioni lato server.", "AI integration, always from server-side functions.");
     if (integrations.includes("google")) feat("Collegamento a Google con consenso dell'utente.", "Google integration with user consent.");
-    if (integrations.includes("webhook")) feat("Ricezione di webhook con verifica della firma.", "Incoming webhooks with signature verification.");
+    // Se i webhook arrivano da Stripe si costruiscono insieme ai pagamenti: un solo passo.
+    if (integrations.includes("webhook") && !payments) feat("Ricezione di webhook con verifica della firma.", "Incoming webhooks with signature verification.");
     if (payments)
       feat(
-        `Pagamenti Stripe in modalità di prova: prodotti e prezzi, checkout, webhook, portale cliente${s("trial") === "yes" ? ", prova gratuita" : ""}${s("invoicing") === "yes" ? ", collegamento a un servizio di fatturazione elettronica" : ""}.`,
-        `Stripe payments in test mode: products and prices, checkout, webhook, customer portal${s("trial") === "yes" ? ", free trial" : ""}${s("invoicing") === "yes" ? ", integration with an Italian e-invoicing (SDI) service" : ""}.`,
+        `Pagamenti Stripe in modalità di prova: prodotti e prezzi, checkout, webhook con verifica della firma, portale cliente${s("trial") === "yes" ? ", prova gratuita" : ""}${s("invoicing") === "yes" ? ", collegamento a un servizio di fatturazione elettronica" : ""}.`,
+        `Stripe payments in test mode: products and prices, hosted checkout, signed and idempotent webhooks, customer portal${s("trial") === "yes" ? ", free trial" : ""}${s("invoicing") === "yes" ? ", integration with an Italian e-invoicing (SDI) service" : ""}.`,
       );
     if (comms.includes("email") || s("login") === "magic") feat("Email transazionali.", "Transactional emails.");
     if (comms.includes("push")) feat("Notifiche push.", "Push notifications.");
@@ -665,8 +734,8 @@ export function buildReport(answers: Answers): Report {
     if (control.includes("errors")) feat("Monitoraggio errori.", "Error monitoring.");
     if (multiLang) feat("Predisposizione per più lingue.", "Internationalization set up for more languages.");
     feat(
-      `${s("staging") === "yes" ? "Ambiente di prova separato, poi " : ""}${s("domain") === "own" ? "dominio proprio, " : ""}passaggio di Stripe in produzione e controllo finale (privacy, termini, test).`,
-      `${s("staging") === "yes" ? "A separate staging environment, then " : ""}${s("domain") === "own" ? "custom domain, " : ""}switch Stripe to live mode and run a launch checklist (privacy, terms, tests).`,
+      `${s("staging") === "yes" ? "Ambiente di prova separato, poi " : ""}${s("domain") === "own" ? "dominio proprio, " : ""}controllo finale (privacy, termini, test)${payments ? " e preparazione del passaggio di Stripe in produzione, che farai tu a mano" : ""}.`,
+      `${s("staging") === "yes" ? "A separate staging environment, then " : ""}${s("domain") === "own" ? "custom domain, " : ""}run a launch checklist (privacy, terms, tests)${payments ? " and prepare the Stripe live switch, which I will do myself: do not switch to live mode" : ""}.`,
     );
   }
 
@@ -726,7 +795,12 @@ export function buildReport(answers: Answers): Report {
     if (integrations.includes("webhook")) feat("Ricezione di webhook con verifica della firma.", "Incoming webhooks with signature verification.");
     if (comms.length) feat("Invio dei messaggi finali.", "Sending the final messages.");
     feat("Gestione degli errori: ripetizioni automatiche e avviso se qualcosa fallisce.", "Error handling: retries and an alert when something fails.");
-    feat("Messa in esecuzione dove resta sempre acceso.", "Deploy somewhere that stays always on.");
+    if (s("owner") === "visual")
+      feat("Messa in esecuzione su un server o un servizio cloud sempre acceso.", "Deploy somewhere that stays always on.");
+    else if (s("owner") === "typescript")
+      feat("Messa in esecuzione su Trigger.dev, con prova manuale e prima esecuzione pianificata.", "Deploy to Trigger.dev, with a manual test run and then the first scheduled run.");
+    else
+      feat("Messa in esecuzione su GitHub Actions: segreti nel repository, prova manuale, poi esecuzione pianificata.", "Deploy on GitHub Actions: secrets in the repository settings, a manual test run, then the scheduled run.");
   }
 
   if (type === "estensione") {
@@ -741,23 +815,39 @@ export function buildReport(answers: Answers): Report {
   // ---------- Vincoli per i prompt ----------
   cons.push("Never put API keys or secrets in source code. Read them from environment variables and provide a .env.example with names only.");
   if (hasStack("Supabase")) cons.push("Enable Row Level Security on every table and write explicit policies. Use the service role key on the server only.");
-  if (hasStack("Stripe")) cons.push("Stripe stays in test mode until I explicitly say otherwise. Verify the webhook signature and make webhook handling idempotent.");
-  if (aiText || aiVoice) cons.push("Call AI providers only from server-side code, never from the browser or the app.");
-  if (sensitive) cons.push("The product handles sensitive personal data: minimize what is stored, keep data in the EU where possible, and flag every GDPR implication you notice.");
+  if (hasStack("Stripe")) cons.push("Stripe stays in test mode until I explicitly say otherwise. Use only Stripe-hosted Checkout and the customer portal: no card form in the app and no Stripe publishable key in the browser. Verify the webhook signature and make webhook handling idempotent.");
+  if ((aiText || aiVoice) && type !== "automazione") cons.push("Call AI providers only from server-side code, never from the browser or the app.");
+  if (health)
+    cons.push("The idea involves health-related data. Treat it as special-category personal data under GDPR (art. 9): collect the minimum, keep it in the EU, do not send it to any third-party AI provider unless I confirm, flag every GDPR implication you notice, and ask me before storing any health detail.");
+  else if (sensitive) cons.push("The product handles sensitive personal data: minimize what is stored, keep data in the EU where possible, and flag every GDPR implication you notice.");
+  if (!health && (needsDb || login))
+    cons.push("Do not collect health, financial or other special-category data unless the idea asks for it. If you think a field needs such data (for example injuries or medical conditions), ask me first.");
+  if (type === "automazione") cons.push("Make every step safe to repeat: if a step runs twice, it must not create duplicate rows or messages.");
   if (s("scale") === "thousands") cons.push("Plan for thousands of users: add database indexes, pagination, and avoid per-request work that grows with data size.");
   if (type === "mobile" && payments) cons.push("Digital goods sold inside the app must use the store in-app purchase systems.");
 
   // ---------- Avvertenze ----------
+  const privacyOn = login || type === "ecommerce" || (needsDb && type !== "automazione");
   if (hasStack("Supabase"))
     warnings.push("Supabase gratuito permette solo 2 progetti attivi e mette in pausa quelli senza uso per circa una settimana. Per un prodotto vero serve il piano a pagamento.");
   if (hasStack("Vercel") && (payments || type === "ecommerce"))
     warnings.push("Il piano Hobby di Vercel è pensato per uso non commerciale: quando incassi serve il piano Pro.");
-  if (sensitive)
+  if (health)
+    warnings.push(`La tua idea parla di salute o infortuni: sono dati sulla salute, una categoria speciale per il GDPR${s("sensitive") === "no" ? ", anche se hai risposto che non tratti dati sensibili" : ""}. Raccogli solo lo stretto necessario, tienili in Europa, non mandarli a un fornitore AI senza una scelta consapevole, e chiedi un parere a un professionista prima del lancio.`);
+  else if (sensitive)
     warnings.push("Dati sensibili: servono informativa privacy, contratti con i fornitori che trattano i dati, dati in Europa e un registro dei trattamenti. Chiedi un parere a un professionista prima del lancio.");
-  else if (login || needsDb || type === "ecommerce")
+  else if (privacyOn)
     warnings.push("Anche senza dati sensibili, raccogliere email e dati degli utenti richiede informativa privacy e cookie policy.");
+  if (type === "sito" && hasForm)
+    warnings.push("Il modulo raccoglie dati personali (nome, email, telefono): servono un'informativa privacy e una casella di consenso, e il modulo deve chiedere solo il necessario.");
+  if (hasStack("Plausible Analytics"))
+    warnings.push("Plausible è a pagamento dopo la prova gratuita (da verificare). Se non vuoi spese all'inizio, puoi rimandare le statistiche.");
   if (aiText || aiVoice)
-    warnings.push("L'AI si paga a consumo e i testi degli utenti vengono inviati a un fornitore esterno: va scritto nell'informativa privacy e conviene fissare un limite di spesa.");
+    warnings.push(
+      type === "automazione"
+        ? "L'AI si paga a consumo e i contenuti che l'automazione elabora vengono inviati a un fornitore esterno. Se contengono dati di terzi (clienti, fornitori, persone), vanno citati nell'informativa e conviene mandare solo il necessario. Fissa un limite di spesa."
+        : "L'AI si paga a consumo e i testi degli utenti vengono inviati a un fornitore esterno: va scritto nell'informativa privacy e conviene fissare un limite di spesa.",
+    );
   if (s("invoicing") === "yes")
     warnings.push("Stripe non emette fatture elettroniche italiane. Serve un servizio di fatturazione elettronica con API, da collegare ai pagamenti.");
   if (s("payments") === "usage")
@@ -772,13 +862,119 @@ export function buildReport(answers: Answers): Report {
     warnings.push("Un negozio su misura (al posto di Shopify) conviene di rado sotto circa 50.000 dollari al mese di incasso. È l'indicazione di una sola fonte: usala come ordine di grandezza.");
   if (type === "automazione" && s("owner") === "visual")
     warnings.push("n8n ha una licenza che limita certi usi commerciali se lo ospiti tu: leggila prima di venderne il risultato come servizio.");
-  if (type === "automazione")
+  if (type === "automazione" && s("owner") === "visual")
     warnings.push("Se l'automazione deve girare 24 ore su 24, il tuo Mac non basta: serve un server o un servizio cloud sempre acceso.");
+  if (type === "automazione" && hasStack("GitHub"))
+    warnings.push("GitHub Actions usa l'orario UTC e può far partire un'esecuzione con qualche minuto di ritardo. Con l'ora legale l'orario italiano cambia: l'Agent deve tenerne conto.");
+  if (type === "automazione" && integrations.includes("google"))
+    warnings.push("Se l'app Google resta in modalità «Testing», l'accesso scade dopo 7 giorni e l'automazione si ferma. Porta l'app in «In produzione» (per un uso solo tuo di solito non serve la verifica di Google, da verificare).");
+  if (type === "automazione")
+    warnings.push("Un nuovo tentativo dopo un errore può duplicare righe o messaggi: ogni passo deve controllare se il dato esiste già prima di scriverlo.");
   if (comms.includes("sms"))
     warnings.push("SMS e WhatsApp hanno un costo per messaggio e regole di consenso da rispettare.");
   if (s("scale") === "thousands")
     warnings.push("Con migliaia di utenti i piani gratuiti non bastano: controlla limiti e costi di ogni servizio prima del lancio.");
   warnings.push("Le chiavi dei servizi non vanno mai nel codice né nei prompt: solo nei file .env.local e nelle impostazioni del servizio di hosting.");
+
+  // ---------- Decisioni da prendere prima di iniziare ----------
+  const decs: Dec[] = [];
+  const dec = (topic: string, value: string, why: string, en: string) =>
+    decs.push({ it: { topic, value, why }, en });
+  if (payments && type !== "mobile") {
+    const p = s("payments");
+    dec(
+      "Prezzo",
+      p === "once"
+        ? "Un solo prezzo fisso: 29 euro."
+        : p === "subscription"
+          ? "Un solo piano mensile: 19 euro al mese."
+          : "Un prezzo per ogni unità usata, con una piccola quota gratuita. Scegli cosa conti (per esempio ogni documento).",
+      "Senza un prezzo l'Agent non può creare prodotti e prezzi su Stripe. Cambia la cifra come preferisci.",
+      p === "once"
+        ? "Pricing: a single fixed price of 29 euro (suggested, I may change it)."
+        : p === "subscription"
+          ? "Pricing: a single monthly plan at 19 euro per month (suggested, I may change it)."
+          : "Pricing: a price per unit used, with a small free allowance. Ask me what counts as one unit.",
+    );
+  }
+  if (payments && s("trial") === "yes")
+    dec(
+      "Giorni di prova",
+      "14 giorni, con carta richiesta all'inizio.",
+      "Stripe chiede la carta all'inizio, così l'addebito parte da solo alla fine della prova.",
+      "Free trial: 14 days, card required up front.",
+    );
+  if (login && roles) {
+    const base =
+      roles === "single"
+        ? "Un solo ruolo: utente. Ognuno vede solo i propri dati."
+        : roles === "admin"
+          ? "Due ruoli: utente e admin. L'admin sei solo tu, assegnato a mano, e non vede i dati privati degli utenti."
+          : "Ogni azienda ha il suo spazio, con i ruoli titolare e membro. I dati di un'azienda non si vedono dalle altre.";
+    dec(
+      "Ruoli",
+      `${base} Se la tua idea ha altre figure (per esempio il cliente di un tuo cliente), scrivile qui con quello che può vedere ciascuna.`,
+      "Il questionario conosce solo questi ruoli generici. L'Agent costruisce le regole di accesso su quello che scrivi qui.",
+      `Roles: ${roles === "single" ? "a single role, user, who sees only their own data" : roles === "admin" ? "two roles, user and admin; the admin is me only, assigned by hand, and cannot see users' private data" : "each company has its own space with owner and member roles; one company never sees another's data"}. If the idea mentions other kinds of people, ask me to name them and say what each can see.`,
+    );
+  }
+  if (type === "sito" && hasForm)
+    dec(
+      "Dove arrivano le richieste del modulo",
+      "Per email a un tuo indirizzo: [TUA EMAIL]. Con protezione anti-spam e una casella di consenso privacy. Il sito non salva le richieste.",
+      "Senza una scelta il modulo resta solo grafico e non invia niente.",
+      "Contact form: requests are sent by email to [YOUR EMAIL ADDRESS], with spam protection and a privacy consent checkbox. The site does not store the requests.",
+    );
+  if (type === "sito")
+    dec(
+      "Contenuti da preparare",
+      "Nome dell'attività, indirizzo, telefono, email, orari, logo e foto.",
+      "Finché non li hai, l'Agent usa dei segnaposto tra parentesi quadre e il sito non è pronto da pubblicare.",
+      "Content: I will provide the business name, address, phone, email, opening hours, logo and photos. Until then use clearly marked placeholders in square brackets.",
+    );
+  if (integrations.includes("google")) {
+    const svc = gSvc.length ? gSvc.join(", ") : "";
+    dec(
+      "Servizio Google",
+      svc
+        ? `${svc}. Solo i permessi che servono, in sola lettura dove basta.`
+        : "Scegli quale: Gmail, Google Sheets, Calendar o Drive. Suggerito: uno solo, con i permessi minimi.",
+      "Ogni servizio Google ha permessi e costi di configurazione diversi: l'Agent deve sapere quale usare.",
+      svc
+        ? `Google service: ${svc}. Request only the permissions needed, read-only where that is enough.`
+        : "Google service: ask me which one (Gmail, Google Sheets, Calendar or Drive) before the Google step. Request the minimum permissions.",
+    );
+  }
+  if (integrations.includes("webhook") && type !== "estensione")
+    dec(
+      "Origine dei webhook",
+      payments
+        ? "Solo Stripe. Si costruiscono insieme ai pagamenti."
+        : "Da indicare tu: nome del servizio che li invia e quali eventi ti servono.",
+      "Senza sapere chi li invia, l'Agent non può verificare la firma né gestire gli eventi.",
+      payments
+        ? "Webhooks: only from Stripe, built together with payments."
+        : "Webhooks: ask me which service sends them and which events I need before building this step.",
+    );
+  if (health)
+    dec(
+      "Dati sulla salute",
+      "Non salvarli se non servono. Se servono: solo in Europa, con consenso esplicito, e senza mandarli a un fornitore AI senza il tuo ok.",
+      "La tua idea parla di salute o infortuni. Sono una categoria speciale di dati personali.",
+      "Health data: do not store any unless truly needed. If needed: EU only, explicit consent, and never sent to an AI provider without my approval.",
+    );
+
+  // ---------- Account e chiavi, nell'ordine di creazione ----------
+  const haveNames = new Set(stk.map((x) => x.it.name));
+  const wanted = new Set<string>();
+  if (["webapp", "sito", "mobile", "estensione"].includes(type)) wanted.add("GitHub");
+  for (const a of ACCOUNTS) if (haveNames.has(a.name)) wanted.add(a.name);
+  if (type === "mobile") {
+    wanted.add("Account sviluppatore Apple");
+    wanted.add("Account sviluppatore Google Play");
+  }
+  if (s("domain") === "own") wanted.add("Dominio");
+  const accounts: Account[] = ACCOUNTS.filter((a) => wanted.has(a.name));
 
   // ---------- Riepilogo ----------
   const vis = visibleQuestions(answers);
@@ -793,11 +989,22 @@ export function buildReport(answers: Answers): Report {
         value: arr.length ? arr.map((v) => optionLabel(q, v)).join(", ") : "Nessuna",
       });
     } else if (typeof a === "string" && a) {
-      summary.push({ label: q.text, value: optionLabel(q, a) });
+      summary.push({
+        label: q.text,
+        value:
+          q.id === "sensitive" && a === "no" && health
+            ? "No, ma l'idea parla di salute: il report la tratta come dato sensibile"
+            : optionLabel(q, a),
+      });
     }
   }
+  if (health && !vis.some((q) => q.id === "sensitive"))
+    summary.push({
+      label: "Dati sulla salute (dall'idea)",
+      value: "Sì, trattati come dati sensibili",
+    });
 
-  const idea = (s("idea") || "").trim() || "[DESCRIVI QUI L'IDEA]";
+  const idea = ideaRaw || "[DESCRIVI QUI L'IDEA]";
   const lang = LANG[s("agentLang")] ?? "Italian";
   const typeEn = TYPE_EN[type] ?? "a digital product";
   const uiLine = multiLang
@@ -807,6 +1014,27 @@ export function buildReport(answers: Answers): Report {
   const featEn = features.map((f, i) => `${i + 1}. ${f.en}`);
   const uniqueEnv = [...new Set(env)];
   const envLines = uniqueEnv.length ? uniqueEnv : ["None for now"];
+  const envLinesIt = uniqueEnv.length ? uniqueEnv : ["Nessuna per ora"];
+  const decEn = decs.map((d) => d.en);
+  const ACC_EN: Record<string, string> = {
+    "Account sviluppatore Apple": "Apple Developer account",
+    "Account sviluppatore Google Play": "Google Play developer account",
+    Dominio: "domain name",
+    "Fornitore SMS o WhatsApp": "SMS or WhatsApp provider",
+  };
+  const accEn = accounts.map((a) => ACC_EN[a.name] ?? a.name);
+  const decBlock = decEn.length
+    ? [
+        "Decisions already taken. Treat them as decided. If a value is in square brackets, ask me for it before the step that needs it.",
+        ...decEn,
+      ]
+    : [];
+  const accBlock = accEn.length
+    ? [
+        `I will create these accounts myself, in this order: ${accEn.join(", ")}.`,
+        "Before each step that needs an account or a key, tell me exactly what to create and wait for me. Never ask me to paste a key into the chat: I put it in .env.local.",
+      ]
+    : [];
 
   const promptCodex = [
     "Project brief",
@@ -823,9 +1051,11 @@ export function buildReport(answers: Answers): Report {
     "Work in small steps. After each step, tell me what changed, how to run and test it, then wait for my confirmation before the next step.",
     "Do not invent product decisions. If something is unclear, ask me.",
     "",
+    ...(decBlock.length ? [...decBlock, ""] : []),
     "Stack",
     ...stackEn,
     "",
+    ...(accBlock.length ? ["Accounts and keys", ...accBlock, ""] : []),
     "Build order",
     ...featEn,
     "",
@@ -850,9 +1080,11 @@ export function buildReport(answers: Answers): Report {
     "",
     `Please talk to me in ${lang}. Write code, comments and file names in English. ${uiLine}`,
     "",
+    ...(decBlock.length ? [...decBlock, ""] : []),
     "I have already chosen the technical stack, so do not propose alternatives unless you see a real problem, and in that case tell me why:",
     ...stackEn,
     "",
+    ...(accBlock.length ? [...accBlock, ""] : []),
     "Build it in this order, one step at a time:",
     ...featEn,
     "",
@@ -873,6 +1105,16 @@ export function buildReport(answers: Answers): Report {
   md.push(`Report Ainizia: ${TYPE_LABELS[type] ?? type}`, "");
   md.push("Riepilogo delle risposte", "");
   for (const r of summary) md.push(`${r.label}: ${r.value}`);
+  if (decs.length) {
+    md.push("", "Decisioni da prendere prima di iniziare", "");
+    md.push("Il prompt contiene questi valori come già decisi. Se vuoi cambiarli, modificali nel prompt prima di incollarlo.", "");
+    for (const d of decs) md.push(`${d.it.topic}: ${d.it.value} ${d.it.why}`);
+  }
+  if (accounts.length) {
+    md.push("", "Prima di iniziare: account e chiavi", "");
+    md.push("Nell'ordine in cui conviene crearli. I costi sono indicativi: verificali sul sito del servizio prima di pagare.", "");
+    accounts.forEach((a, i) => md.push(`${i + 1}. ${a.name}. ${a.cost} Ti serve: ${a.keys} Quando: ${a.when}.`));
+  }
   md.push("", "Stack consigliato", "");
   for (const x of stk) md.push(`${x.it.name}: ${x.it.role}. ${x.it.why}`);
   md.push("", "Funzioni da costruire, in ordine", "");
@@ -880,7 +1122,7 @@ export function buildReport(answers: Answers): Report {
   md.push("", "Avvertenze", "");
   for (const w of warnings) md.push(w);
   md.push("", "Variabili d'ambiente. Solo i nomi.", "");
-  for (const l of envLines) md.push(l);
+  for (const l of envLinesIt) md.push(l);
   md.push("", "Prompt per Codex", "", promptCodex);
   md.push("", "Prompt per ChatGPT", "", promptChatGPT, "");
 
@@ -888,6 +1130,8 @@ export function buildReport(answers: Answers): Report {
     type,
     typeLabel: TYPE_LABELS[type] ?? type,
     summary,
+    decisions: decs.map((d) => d.it),
+    accounts,
     stack: stk.map((x) => x.it),
     features: features.map((f) => f.it),
     warnings,

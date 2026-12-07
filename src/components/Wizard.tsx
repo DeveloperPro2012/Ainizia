@@ -394,6 +394,42 @@ export default function Wizard({ questions, logos, projectId, initialAnswers }: 
               </div>
             </div>
 
+            {r.decisions.length > 0 && (
+              <section className="card">
+                <h2>Decisioni da prendere prima di iniziare</h2>
+                <p className="help">
+                  Il prompt contiene questi valori come già decisi. Se vuoi cambiarli, modificali nel prompt prima di incollarlo.
+                </p>
+                <dl className="summary">
+                  {r.decisions.map((d) => (
+                    <div key={d.topic}>
+                      <dt>{d.topic}</dt>
+                      <dd>
+                        {d.value}
+                        <span className="stack-why"> {d.why}</span>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+
+            {r.accounts.length > 0 && (
+              <section className="card">
+                <h2>Prima di iniziare: account e chiavi</h2>
+                <p className="help">
+                  Nell&apos;ordine in cui conviene crearli. I costi sono indicativi: verificali sul sito del servizio prima di pagare.
+                </p>
+                <ol className="setup-list">
+                  {r.accounts.map((a) => (
+                    <li key={a.name}>
+                      <strong>{a.name}.</strong> {a.cost} Ti serve: {a.keys} Quando: {a.when}.
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+
             <section className="prompt-area">
               <h2>Prompt pronti</h2>
               <div className="prompt-sheet">
