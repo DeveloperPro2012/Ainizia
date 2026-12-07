@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 4000",
     "build": "next build",
-    "start": "next start -H 127.0.0.1 -p 4000"
+    "start": "next start -H 127.0.0.1 -p 4000",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"src/lib/modules/**/*.test.ts\""
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
