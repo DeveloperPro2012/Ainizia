@@ -1165,9 +1165,10 @@ export function buildReport(answers: Answers, plan: Plan = "free"): Report {
   md.push("", "Prompt per ChatGPT", "", promptChatGPT, "");
   md.push("", "Prompt a passi", "");
   md.push("Un prompt per ogni passo. Incollali uno alla volta, anche in una sessione nuova: l'Agent riparte dal file PROJECT_STATE.md. Nel file non finiscono mai chiavi o password.", "");
-  for (const st of steps) md.push(`Passo ${st.n} di ${st.total}: ${st.title}`, "", st.prompt, "");
-  if (lockedSteps.length)
-    md.push(`Gli altri ${lockedSteps.length} passi (${lockedSteps.map((x) => x.n).join(", ")}) sono inclusi nel piano Pro.`, "");
+  // Il testo salvato contiene sempre tutti i passi. Cosa si vede lo decide il piano al momento
+  // della lettura (limitMarkdown), cosi' chi passa a Pro li vede subito senza rigenerare.
+  for (const st of allSteps) md.push(`Passo ${st.n} di ${st.total}: ${st.title}`, "", st.prompt, "");
+  const fullMarkdown = md.join("\n");
 
   return {
     type,
@@ -1183,6 +1184,29 @@ export function buildReport(answers: Answers, plan: Plan = "free"): Report {
     envVars: uniqueEnv,
     promptCodex,
     promptChatGPT,
-    markdown: md.join("\n"),
+    markdown: plan === "pro" ? fullMarkdown : limitMarkdown(fullMarkdown, plan),
   };
+}
+
+// Testo completo da salvare nel database, qualunque sia il piano.
+export function buildFullMarkdown(answers: Answers): string {
+  return buildReport(answers, "pro").markdown;
+}
+
+// Applica il piano al testo salvato, al momento della lettura (sul server).
+// Free: solo il primo passo, poi la nota. Pro: tutto. Se il piano e' dubbio vale Free.
+// Il taglio e' sul primo "Passo 2 di" dopo la sezione dei passi: un testo costruito
+// ad arte dall'utente puo' solo togliere contenuto, mai aggiungerne.
+export function limitMarkdown(markdown: string, plan: Plan): string {
+  if (plan === "pro") return markdown;
+  const start = markdown.indexOf("\nPrompt a passi\n");
+  if (start < 0) return markdown; // report salvato prima dei passi
+  const second = markdown.slice(start).search(/\nPasso 2 di \d+: /);
+  if (second < 0) return markdown;
+  const total = Number(/\nPasso 1 di (\d+): /.exec(markdown.slice(start))?.[1] ?? 0);
+  const rest = total > 1 ? Array.from({ length: total - 1 }, (_, i) => i + 2) : [];
+  const note = rest.length
+    ? `\nGli altri ${rest.length} passi (${rest.join(", ")}) sono inclusi nel piano Pro.\n`
+    : "";
+  return markdown.slice(0, start + second).trimEnd() + "\n" + note;
 }

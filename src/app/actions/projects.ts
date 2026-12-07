@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import { generateReport } from "@/lib/generate-report";
+import { buildFullMarkdown } from "@/lib/report";
 import { TYPE_LABELS } from "@/lib/questions";
 import type { Report } from "@/lib/report";
 import { getStripe } from "@/lib/stripe";
@@ -39,10 +40,12 @@ async function prepare(raw: unknown) {
   const dbType = TYPE_TO_DB[type];
   if (!dbType) return { fail: { ok: false, error: "Tipo di prodotto non valido" } as Fail };
   const report = await generateReport(checked.answers);
-  if (new TextEncoder().encode(report.markdown).length > MAX_MARKDOWN_BYTES) {
+  // Nel database va il testo completo con tutti i passi. Al cliente si mostra solo quello del suo piano.
+  const storedMarkdown = buildFullMarkdown(checked.answers);
+  if (new TextEncoder().encode(storedMarkdown).length > MAX_MARKDOWN_BYTES) {
     return { fail: { ok: false, error: "Report troppo grande" } as Fail };
   }
-  return { answers: checked.answers, type, dbType, report };
+  return { answers: checked.answers, type, dbType, report, storedMarkdown };
 }
 
 // Crea un progetto dalle risposte (bozza del browser) e salva il primo report.
@@ -56,7 +59,7 @@ export async function saveProjectAction(raw: unknown): Promise<{ ok: true; id: s
     p_name: defaultName(p.type),
     p_type: p.dbType,
     p_answers: p.answers,
-    p_markdown: p.report.markdown,
+    p_markdown: p.storedMarkdown,
   });
   if (error || !id) return limitFail(error) ?? GENERIC;
   revalidatePath("/progetti");
@@ -77,7 +80,7 @@ export async function saveVersionAction(
     p_project: projectId,
     p_type: p.dbType,
     p_answers: p.answers,
-    p_markdown: p.report.markdown,
+    p_markdown: p.storedMarkdown,
   });
   if (error) return limitFail(error) ?? GENERIC;
   revalidatePath("/progetti");
