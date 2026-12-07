@@ -129,6 +129,11 @@ export default function SiteHeader() {
             </a>
           ),
         )}
+        {signedIn && (
+          <a href="/percorso" className="lp-link-btn" onMouseEnter={() => hover(null)}>
+            {l({ it: "Il mio percorso", en: "My path" })}
+          </a>
+        )}
       </nav>
 
       <div className="lp-actions">
@@ -202,6 +207,11 @@ export default function SiteHeader() {
               )}
             </div>
           ))}
+          {signedIn && (
+            <div>
+              <a href="/percorso">{l({ it: "Il mio percorso", en: "My path" })}</a>
+            </div>
+          )}
         </div>
       )}
     </header>
