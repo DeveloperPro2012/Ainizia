@@ -2,16 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { badgeFor, getProgress, statusOf, visibleList, visibleQuestions } from "@/lib/modules/engine";
-import { moduleDraftKey, parseDraft, serializeDraft } from "@/lib/modules/storage";
+import { loadModuleAction, saveModuleAction } from "@/app/actions/modules";
+import { mergeAnswers, moduleDraftKey, parseDraft, serializeDraft } from "@/lib/modules/storage";
 import type { Answer, Answers, ModuleDef, Plan, Question } from "@/lib/modules/types";
 import { MAX_SOURCE, MAX_TEXT } from "@/lib/modules/validate";
 import { useL, useSite } from "@/components/site/ui";
 import { Badge, HelpButton } from "./parts";
 
-type Props = { def: ModuleDef; plan: Plan; schedaHref: string };
+// sync: salvataggio anche nell'account (solo se l'interruttore e' acceso e l'utente e' collegato).
+// Con sync spento il wizard usa solo la bozza nel browser.
+type Props = { def: ModuleDef; plan: Plan; schedaHref: string; sync?: boolean };
 type View = "intro" | "question" | "end";
 
-export default function ModuleWizard({ def, plan, schedaHref }: Props) {
+export default function ModuleWizard({ def, plan, schedaHref, sync = false }: Props) {
   const l = useL();
   const { lang } = useSite();
   const key = moduleDraftKey(def.id);
@@ -50,6 +53,36 @@ export default function ModuleWizard({ def, plan, schedaHref }: Props) {
       /* spazio esaurito o navigazione privata: si continua senza bozza */
     }
   }, [answers, at, ready, key]);
+
+  // Account: dopo aver letto la bozza locale si leggono le risposte salvate e si uniscono
+  // (vince la bozza, vedi mergeAnswers). Se qualcosa non va si resta sulla bozza locale.
+  const [synced, setSynced] = useState(false);
+  useEffect(() => {
+    if (!sync || !ready) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await loadModuleAction();
+        if (!cancelled && res.ok) setAnswers((prev) => mergeAnswers(res.answers, prev));
+      } catch {
+        /* resta la bozza locale */
+      }
+      if (!cancelled) setSynced(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sync, ready]);
+
+  useEffect(() => {
+    if (!sync || !synced || !Object.keys(answers).length) return;
+    const timer = window.setTimeout(() => {
+      saveModuleAction(answers).catch(() => {
+        /* il salvataggio nell'account e' un di piu': la bozza locale c'e' sempre */
+      });
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [answers, sync, synced]);
 
   const list = visibleList(def, answers, openIds);
   const idx = Math.max(0, list.findIndex((x) => x.question.id === at));

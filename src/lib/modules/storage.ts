@@ -6,6 +6,13 @@ export const moduleDraftKey = (moduleId: string) => `ainizia-module-${moduleId}`
 
 export type ModuleDraft = { answers: Answers; at?: string };
 
+// Unisce le risposte dell'account con la bozza del browser (per esempio quella fatta da
+// ospite prima di registrarsi): per ogni domanda con una risposta nella bozza vince la
+// bozza, le altre restano quelle dell'account. Nulla va perso.
+export function mergeAnswers(remote: Answers, local: Answers): Answers {
+  return { ...remote, ...local };
+}
+
 export function serializeDraft(draft: ModuleDraft): string {
   return JSON.stringify(draft);
 }
