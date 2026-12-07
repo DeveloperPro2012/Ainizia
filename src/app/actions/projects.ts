@@ -6,6 +6,7 @@ import { getUser } from "@/lib/auth";
 import { generateReport } from "@/lib/generate-report";
 import { TYPE_LABELS } from "@/lib/questions";
 import type { Report } from "@/lib/report";
+import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { MAX_MARKDOWN_BYTES, TYPE_TO_DB, validateAnswers } from "@/lib/validate";
@@ -128,7 +129,26 @@ export async function restartFromAction(projectId: string): Promise<{ ok: true; 
 export async function deleteAccountAction(): Promise<Fail | never> {
   const user = await getUser();
   if (!user) return NOT_LOGGED;
-  const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
+  // Prima l'abbonamento Stripe: se non si riesce ad annullarlo, l'account
+  // NON viene eliminato (mai un abbonamento attivo senza account).
+  const admin = createAdminClient();
+  const { data: sub } = await admin
+    .from("subscriptions")
+    .select("stripe_subscription_id, status")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (sub?.stripe_subscription_id && sub.status !== "canceled") {
+    try {
+      await getStripe().subscriptions.cancel(sub.stripe_subscription_id);
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code !== "resource_missing") {
+        console.error("cancel subscription:", e instanceof Error ? e.message : e);
+        return { ok: false, error: "Non riesco ad annullare l'abbonamento. L'account non è stato eliminato: riprova tra poco." };
+      }
+    }
+  }
+  const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) return GENERIC;
   const supabase = await createClient();
   await supabase.auth.signOut();

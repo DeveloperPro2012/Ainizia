@@ -37,7 +37,7 @@ function Copy({ text }: { text: string }) {
   );
 }
 
-export default function ProjectView({ project, reports }: { project: Project; reports: Rep[] }) {
+export default function ProjectView({ project, reports, plan }: { project: Project; reports: Rep[]; plan: string }) {
   const l = useL();
   const { lang } = useSite();
   const router = useRouter();
@@ -146,7 +146,18 @@ export default function ProjectView({ project, reports }: { project: Project; re
                 </div>
                 {open && (
                   <>
-                    <div className="ac-row"><Copy text={r.markdown} /></div>
+                    <div className="ac-row">
+                      <Copy text={r.markdown} />
+                      {plan === "free" ? (
+                        <a className="lp-pill" href="/prezzi" title={l({ it: "Il download come file è incluso in Pro", en: "Downloading as a file is included in Pro" })}>
+                          {l({ it: "Scarica .md (con Pro)", en: "Download .md (with Pro)" })}
+                        </a>
+                      ) : (
+                        <a className="lp-pill" href={`/api/reports/${r.id}/download`}>
+                          {l({ it: "Scarica .md", en: "Download .md" })}
+                        </a>
+                      )}
+                    </div>
                     <pre className="ac-md">{r.markdown}</pre>
                   </>
                 )}

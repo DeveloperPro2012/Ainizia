@@ -1,14 +1,37 @@
 import { SubscriptionView } from "@/components/site/subscription";
+import type { SubInfo, Usage } from "@/components/site/subscription";
 import { getUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ checkout?: string; error?: string }> }) {
+  const sp = await searchParams;
   const user = await getUser();
   let plan: "free" | "pro" | "team" = "free";
+  let sub: SubInfo | null = null;
+  let usage: Usage | null = null;
   if (user) {
     const supabase = await createClient();
-    const { data } = await supabase.from("profiles").select("plan").maybeSingle();
-    if (data?.plan === "pro" || data?.plan === "team") plan = data.plan;
+    const [{ data: profile }, { data: s }, { data: u }] = await Promise.all([
+      supabase.from("profiles").select("plan").maybeSingle(),
+      supabase
+        .from("subscriptions")
+        .select("status, interval, current_period_end, cancel_at_period_end, payment_failed_at, stripe_subscription_id")
+        .maybeSingle(),
+      supabase.rpc("my_usage"),
+    ]);
+    if (profile?.plan === "pro" || profile?.plan === "team") plan = profile.plan;
+    if (s) sub = s as SubInfo;
+    const row = Array.isArray(u) ? u[0] : null;
+    if (row) usage = row as Usage;
   }
-  return <SubscriptionView plan={plan} signedIn={!!user} />;
+  return (
+    <SubscriptionView
+      plan={plan}
+      signedIn={!!user}
+      sub={sub}
+      usage={usage}
+      checkout={sp.checkout === "ok"}
+      error={sp.error ?? null}
+    />
+  );
 }

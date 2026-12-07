@@ -261,7 +261,10 @@ export function PricingBody() {
                     {l(p.cta)}
                   </button>
                 ) : (
-                  <a href={p.href} className={p.featured ? "lp-pill lp-pill-fill" : "lp-pill"}>
+                  <a
+                    href={p.key === "pro" ? `/api/stripe/checkout?interval=${yearly ? "year" : "month"}&lang=${lang}` : p.href}
+                    className={p.featured ? "lp-pill lp-pill-fill" : "lp-pill"}
+                  >
                     {l(p.cta)}
                   </a>
                 )}

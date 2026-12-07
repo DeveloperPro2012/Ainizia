@@ -18,5 +18,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     .select("id, created_at, markdown")
     .eq("project_id", id)
     .order("created_at", { ascending: false });
-  return <ProjectView project={project} reports={reports ?? []} />;
+  const { data: profile } = await supabase.from("profiles").select("plan").maybeSingle();
+  return <ProjectView project={project} reports={reports ?? []} plan={profile?.plan ?? "free"} />;
 }
