@@ -7,11 +7,11 @@ import type { L } from "./data";
 
 export type Lang = "it" | "en";
 
-type Site = { lang: Lang; setLang: (l: Lang) => void; logos: Record<string, Logo> };
+type Site = { lang: Lang; setLang: (l: Lang) => void; logos: Record<string, Logo>; signedIn: boolean };
 
-const SiteContext = createContext<Site>({ lang: "it", setLang: () => {}, logos: {} });
+const SiteContext = createContext<Site>({ lang: "it", setLang: () => {}, logos: {}, signedIn: false });
 
-export function SiteProvider({ logos, children }: { logos: Record<string, Logo>; children: ReactNode }) {
+export function SiteProvider({ logos, signedIn = false, children }: { logos: Record<string, Logo>; signedIn?: boolean; children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("it");
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export function SiteProvider({ logos, children }: { logos: Record<string, Logo>;
     window.localStorage.setItem("dema-lang", l);
   }
 
-  return <SiteContext.Provider value={{ lang, setLang, logos }}>{children}</SiteContext.Provider>;
+  return <SiteContext.Provider value={{ lang, setLang, logos, signedIn }}>{children}</SiteContext.Provider>;
 }
 
 export function useSite() {

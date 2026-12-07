@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { STACKS } from "./data";
 import type { L } from "./data";
+import { signOut } from "@/app/actions/auth";
 import { Glyph, useL, useSite } from "./ui";
 
 type Item = { title: L; desc: L; href: string; icon: ReactNode };
@@ -62,7 +63,7 @@ const MENUS: Menu[] = [
 
 export default function SiteHeader() {
   const l = useL();
-  const { lang, setLang } = useSite();
+  const { lang, setLang, signedIn } = useSite();
   const pathname = usePathname();
   const [open, setOpen] = useState<string | null>(null);
   const [burger, setBurger] = useState(false);
@@ -139,12 +140,27 @@ export default function SiteHeader() {
             EN
           </button>
         </div>
-        <a href="/login" className="lp-pill lp-hide-sm">
-          {l({ it: "Accedi", en: "Log in" })}
-        </a>
-        <a href="/signup" className="lp-pill lp-pill-fill">
-          {l({ it: "Inizia gratis", en: "Start for free" })}
-        </a>
+        {signedIn ? (
+          <>
+            <form action={signOut} className="lp-hide-sm">
+              <button type="submit" className="lp-pill">
+                {l({ it: "Esci", en: "Log out" })}
+              </button>
+            </form>
+            <a href="/progetti" className="lp-pill lp-pill-fill">
+              {l({ it: "I miei progetti", en: "My projects" })}
+            </a>
+          </>
+        ) : (
+          <>
+            <a href="/login" className="lp-pill lp-hide-sm">
+              {l({ it: "Accedi", en: "Log in" })}
+            </a>
+            <a href="/signup" className="lp-pill lp-pill-fill">
+              {l({ it: "Inizia gratis", en: "Start for free" })}
+            </a>
+          </>
+        )}
         <button type="button" className="lp-burger" aria-label="Menu" aria-expanded={burger} onClick={() => setBurger(!burger)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
             {burger ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}

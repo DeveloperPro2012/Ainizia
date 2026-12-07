@@ -1239,3 +1239,36 @@ a.signup-submit {
 a.signup-social-btn {
   text-decoration: none;
 }
+
+/* Accesso con codice */
+.auth-msg {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+.auth-err {
+  color: #b3261e;
+}
+.auth-code {
+  letter-spacing: 8px;
+  font-size: 24px;
+  text-align: center;
+}
+.auth-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.auth-linkbtn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.signup-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

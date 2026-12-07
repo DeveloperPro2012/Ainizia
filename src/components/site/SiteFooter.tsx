@@ -1,10 +1,11 @@
 "use client";
 
 import { STACKS } from "./data";
-import { useL } from "./ui";
+import { useL, useSite } from "./ui";
 
 export default function SiteFooter() {
   const l = useL();
+  const { signedIn } = useSite();
   return (
     <footer className="lp-footer">
       <img src="/ainizia-logo-light.png" alt="Ainizia" className="lp-brand-word" />
@@ -31,10 +32,19 @@ export default function SiteFooter() {
         </div>
         <div>
           <h4>Account</h4>
-          <a href="/login">{l({ it: "Accedi", en: "Log in" })}</a>
-          <a href="/signup">{l({ it: "Registrati", en: "Sign up" })}</a>
+          {signedIn ? (
+            <>
+              <a href="/progetti">{l({ it: "I miei progetti", en: "My projects" })}</a>
+              <a href="/impostazioni">{l({ it: "Impostazioni", en: "Settings" })}</a>
+            </>
+          ) : (
+            <>
+              <a href="/login">{l({ it: "Accedi", en: "Log in" })}</a>
+              <a href="/signup">{l({ it: "Registrati", en: "Sign up" })}</a>
+            </>
+          )}
           <a href="/abbonamento">{l({ it: "Abbonamento", en: "Subscription" })}</a>
-          <a href="/forgot-password">{l({ it: "Password dimenticata", en: "Forgot password" })}</a>
+          <a href="/privacy">Privacy</a>
         </div>
       </div>
       <p className="lp-copy">© 2026 Ainizia. {l({ it: "Tutti i diritti riservati.", en: "All rights reserved." })}</p>

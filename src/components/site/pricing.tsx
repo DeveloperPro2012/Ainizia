@@ -74,7 +74,7 @@ export const PLAN_LIST: Plan[] = [
     ),
     features: [
       { text: t("3 report al mese. Uno per ogni idea che vuoi provare.", "3 reports a month. One for each idea you want to try."), hint: "report" },
-      { text: t("1 progetto salvato", "1 saved project"), hint: "saved", soon: true },
+      { text: t("1 progetto salvato", "1 saved project"), hint: "saved" },
       { text: t("Tutti i sei tipi di prodotto", "All six product types") },
       { text: t("I prompt per Codex e ChatGPT, da copiare", "Prompts for Codex and ChatGPT, to copy"), hint: "prompt" },
     ],
@@ -90,9 +90,9 @@ export const PLAN_LIST: Plan[] = [
     note: t("Pro toglie i limiti e ti accompagna passo passo.", "Pro removes the limits and guides you step by step."),
     features: [
       { text: t("Report senza limiti", "Unlimited reports"), hint: "report" },
-      { text: t("Progetti salvati senza limiti", "Unlimited saved projects"), hint: "saved", soon: true },
-      { text: t("Storico di tutti i tuoi report", "History of all your reports"), hint: "history", soon: true },
-      { text: t("Ripartire da un progetto già fatto", "Start again from an earlier project"), hint: "restart", soon: true },
+      { text: t("Progetti salvati senza limiti", "Unlimited saved projects"), hint: "saved" },
+      { text: t("Storico di tutti i tuoi report", "History of all your reports"), hint: "history" },
+      { text: t("Ripartire da un progetto già fatto", "Start again from an earlier project"), hint: "restart" },
       { text: t("Scarica il report come file", "Download the report as a file"), hint: "download" },
       { text: t("Guida passo passo alla configurazione", "Step-by-step setup guide"), hint: "guide", soon: true },
     ],
@@ -138,10 +138,10 @@ const UNL = t("Illimitati", "Unlimited");
 
 const COMPARE: Row[] = [
   { row: t("Report al mese", "Reports a month"), hint: "report", cells: [t("3", "3"), UNL, UNL, UNL] },
-  { row: t("Progetti salvati", "Saved projects"), hint: "saved", cells: [withSoon(t("1", "1")), withSoon(UNL), withSoon(UNL), withSoon(UNL)] },
+  { row: t("Progetti salvati", "Saved projects"), hint: "saved", cells: [t("1", "1"), UNL, UNL, UNL] },
   { row: t("Prompt per Codex e ChatGPT", "Codex and ChatGPT prompts"), hint: "prompt", cells: [true, true, true, true] },
-  { row: t("Storico dei report", "Report history"), hint: "history", cells: [false, withSoon(t("Sì", "Yes")), withSoon(t("Sì", "Yes")), withSoon(t("Sì", "Yes"))] },
-  { row: t("Ripartire da un progetto", "Start from an earlier project"), hint: "restart", cells: [false, withSoon(t("Sì", "Yes")), withSoon(t("Sì", "Yes")), withSoon(t("Sì", "Yes"))] },
+  { row: t("Storico dei report", "Report history"), hint: "history", cells: [false, t("Sì", "Yes"), t("Sì", "Yes"), t("Sì", "Yes")] },
+  { row: t("Ripartire da un progetto", "Start from an earlier project"), hint: "restart", cells: [false, t("Sì", "Yes"), t("Sì", "Yes"), t("Sì", "Yes")] },
   { row: t("Guida passo passo", "Step-by-step guide"), hint: "guide", cells: [false, withSoon(t("Sì", "Yes")), withSoon(t("Sì", "Yes")), withSoon(t("Sì", "Yes"))] },
   { row: t("Scarica il report come file", "Download the report as a file"), hint: "download", cells: [false, true, true, true] },
   { row: t("Persone nello stesso account", "People in the same account"), cells: [t("1", "1"), t("1", "1"), withSoon(t("Fino a 5", "Up to 5")), t("Oltre 5", "5+")] },

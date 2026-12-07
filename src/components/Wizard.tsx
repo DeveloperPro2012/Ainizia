@@ -7,12 +7,19 @@ import { isVisible, missingRequired, pruneAnswers } from "@/lib/questions";
 import type { Logo } from "@/lib/logos";
 import type { Report } from "@/lib/report";
 import { generateReportAction } from "@/app/actions/report";
+import { saveVersionAction } from "@/app/actions/projects";
+import { DRAFT_KEY } from "@/lib/draft";
 
-type Props = { questions: Question[]; logos: Record<string, Logo> };
+// In modalita progetto (projectId) le risposte arrivano dall'account e ogni
+// generazione aggiunge una versione allo storico, senza usare la bozza locale.
+type Props = {
+  questions: Question[];
+  logos: Record<string, Logo>;
+  projectId?: string;
+  initialAnswers?: Answers;
+};
 type Result = { report: Report };
 
-// Le risposte restano nel browser mentre il cliente compila.
-export const DRAFT_KEY = "ainizia-draft";
 
 function readable(hex: string): string {
   const r = parseInt(hex.slice(0, 2), 16);
@@ -241,9 +248,9 @@ function QMark({ text, label, id }: { text: string; label: string; id: string })
   );
 }
 
-export default function Wizard({ questions, logos }: Props) {
-  const [intro, setIntro] = useState(true);
-  const [answers, setAnswers] = useState<Answers>({});
+export default function Wizard({ questions, logos, projectId, initialAnswers }: Props) {
+  const [intro, setIntro] = useState(!projectId);
+  const [answers, setAnswers] = useState<Answers>(initialAnswers ?? {});
   const [idx, setIdx] = useState(0);
   const [busy, setBusy] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
@@ -266,6 +273,10 @@ export default function Wizard({ questions, logos }: Props) {
   // Ripristina la bozza all'apertura e la aggiorna a ogni risposta.
   const [restored, setRestored] = useState(false);
   useEffect(() => {
+    if (projectId) {
+      setRestored(true);
+      return;
+    }
     try {
       const raw = window.localStorage.getItem(DRAFT_KEY);
       if (raw) {
@@ -282,7 +293,7 @@ export default function Wizard({ questions, logos }: Props) {
     setRestored(true);
   }, []);
   useEffect(() => {
-    if (!restored) return;
+    if (!restored || projectId) return;
     try {
       if (Object.keys(answers).length) window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ answers, idx }));
     } catch {
@@ -306,9 +317,9 @@ export default function Wizard({ questions, logos }: Props) {
     }
     setBusy(true);
     try {
-      const res = await generateReportAction(clean);
+      const res = projectId ? await saveVersionAction(projectId, clean) : await generateReportAction(clean);
       if (!res.ok) {
-        setError(res.error === "Mancano risposte" ? "Mancano delle risposte. Torna indietro e completa le domande." : "Qualcosa non ha funzionato. Riprova.");
+        setError(res.error === "Devi accedere per salvare." ? "La sessione è scaduta. Accedi di nuovo." : res.error === "Mancano risposte" ? "Mancano delle risposte. Torna indietro e completa le domande." : "Qualcosa non ha funzionato. Riprova.");
       } else {
         setResult({ report: res.report });
       }
@@ -366,9 +377,20 @@ export default function Wizard({ questions, logos }: Props) {
               </div>
               <div className="actions">
                 <CopyButton primary text={r.markdown} label="Copia tutto il report" />
-                <button type="button" className="btn" onClick={restart}>
-                  Nuovo questionario
-                </button>
+                {projectId ? (
+                  <a className="btn" href={`/progetti/${projectId}`}>
+                    Torna al progetto
+                  </a>
+                ) : (
+                  <a className="btn" href="/salva">
+                    Salva il tuo progetto
+                  </a>
+                )}
+                {!projectId && (
+                  <button type="button" className="btn" onClick={restart}>
+                    Nuovo questionario
+                  </button>
+                )}
               </div>
             </div>
 
