@@ -6,6 +6,7 @@ import { deleteProjectAction, renameProjectAction, restartFromAction } from "@/a
 import { useL, useSite } from "@/components/site/ui";
 import { fmtDate, typeName } from "./fmt";
 import { LIMIT_MSG } from "./limits";
+import AccountNav from "./AccountNav";
 
 type P = { id: string; name: string; product_type: string; updated_at: string };
 
@@ -41,7 +42,8 @@ export default function ProjectsList({ projects }: { projects: P[] }) {
   }
 
   return (
-    <div className="lp-frame ac-page">
+    <div className="lp-frame ac-page ac-projects">
+      <AccountNav />
       <div className="ac-head">
         <h1 className="lp-h2">{l({ it: "I miei progetti", en: "My projects" })}</h1>
         <a className="lp-pill lp-pill-fill" href="/questionario">{l({ it: "Nuovo progetto", en: "New project" })}</a>
@@ -50,6 +52,7 @@ export default function ProjectsList({ projects }: { projects: P[] }) {
 
       {projects.length === 0 ? (
         <div className="ac-empty">
+          <img className="ac-empty-mascot" src="/ainizia-mascot-v2.png" alt="" />
           <p>{l({ it: "Non hai ancora progetti salvati.", en: "You have no saved projects yet." })}</p>
           <a className="lp-pill lp-pill-fill" href="/questionario">{l({ it: "Compila il questionario", en: "Fill in the questionnaire" })}</a>
         </div>

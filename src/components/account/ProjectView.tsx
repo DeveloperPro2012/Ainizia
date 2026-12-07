@@ -6,6 +6,7 @@ import { deleteProjectAction, renameProjectAction, restartFromAction } from "@/a
 import { useL, useSite } from "@/components/site/ui";
 import { fmtDate, typeName } from "./fmt";
 import { LIMIT_MSG } from "./limits";
+import AccountNav from "./AccountNav";
 
 type Project = { id: string; name: string; product_type: string; created_at: string; updated_at: string };
 type Rep = { id: string; created_at: string; markdown: string };
@@ -67,7 +68,8 @@ export default function ProjectView({ project, reports, plan }: { project: Proje
   }
 
   return (
-    <div className="lp-frame ac-page">
+    <div className="lp-frame ac-page ac-project-view">
+      <AccountNav />
       <p className="ac-crumb"><a href="/progetti">← {l({ it: "I miei progetti", en: "My projects" })}</a></p>
 
       <div className="ac-head">
@@ -87,7 +89,7 @@ export default function ProjectView({ project, reports, plan }: { project: Proje
           <h1 className="lp-h2">{project.name}</h1>
         )}
       </div>
-      <p className="ac-muted">
+      <p className="ac-muted ac-project-meta">
         {typeName(project.product_type)} · {l({ it: "creato il", en: "created" })} {fmtDate(project.created_at, lang)} · {l({ it: "modificato il", en: "edited" })} {fmtDate(project.updated_at, lang)}
       </p>
       {error && <p className="ac-err" role="alert">{error}</p>}

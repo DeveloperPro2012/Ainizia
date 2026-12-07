@@ -51,15 +51,17 @@ export default function SaveHandoff() {
   }, []);
 
   return (
-    <div className="lp-frame ac-page ac-narrow">
+    <div className="lp-frame ac-page ac-narrow ac-save-handoff">
       {state === "saving" && (
         <>
+          <div className="ac-saving-mark" aria-hidden><span /><span /><span /></div>
           <h1 className="lp-h2">{l({ it: "Salvo il tuo progetto", en: "Saving your project" })}</h1>
           <p className="ac-muted">{l({ it: "Un momento.", en: "One moment." })}</p>
         </>
       )}
       {state === "empty" && (
         <>
+          <img className="ac-handoff-mascot" src="/ainizia-mascot-v2.png" alt="" />
           <h1 className="lp-h2">{l({ it: "Non troviamo le tue risposte", en: "We can't find your answers" })}</h1>
           <p className="ac-muted">
             {l({
@@ -75,6 +77,7 @@ export default function SaveHandoff() {
       )}
       {state === "error" && (
         <>
+          <img className="ac-handoff-mascot" src="/ainizia-mascot-v2.png" alt="" />
           <h1 className="lp-h2">{l({ it: "Non sono riuscito a salvare", en: "Could not save" })}</h1>
           <p className="ac-muted">
             {message} {l({ it: "Le tue risposte sono ancora qui, non si perdono.", en: "Your answers are still here, nothing is lost." })}

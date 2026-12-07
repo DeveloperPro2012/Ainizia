@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { openPortalAction } from "@/app/actions/billing";
 import { PLAN_LIST, eur, monthlyPrice } from "./pricing";
 import { Reveal, useL, useSite } from "./ui";
+import AccountNav from "@/components/account/AccountNav";
 
 export type SubInfo = {
   status: string | null;
@@ -74,6 +75,7 @@ export function SubscriptionView({
   return (
     <div className="lp-frame lp-subscription">
       <section className="lp-section lp-subscription-section">
+        <AccountNav />
         <div className="lp-subscription-head">
           <h1 className="lp-h2">{l(t("Il tuo abbonamento", "Your subscription"))}</h1>
         </div>
@@ -126,6 +128,16 @@ export function SubscriptionView({
             )}
           </article>
         </Reveal>
+
+        {sub?.cancel_at_period_end && (
+          <aside className="lp-subscription-goodbye">
+            <img src="/ainizia-mascot-goodbye-v1.png" alt="" />
+            <div>
+              <strong>{l(t("Ci salutiamo alla fine del periodo", "We will say goodbye at the end of the period"))}</strong>
+              <p>{l(t("Fino a quella data puoi continuare a usare tutte le funzioni Pro. I tuoi progetti restano nel tuo account.", "Until then, you can keep using all Pro features. Your projects remain in your account."))}</p>
+            </div>
+          </aside>
+        )}
 
         {nearReports && (
           <p className="ac-muted">{l(t("Stai finendo i report del mese. Con Pro non hai questo limite.", "You are running out of reports this month. Pro has no such limit."))}</p>

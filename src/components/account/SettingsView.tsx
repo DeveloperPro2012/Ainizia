@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { deleteAccountAction } from "@/app/actions/projects";
 import { useL, useSite } from "@/components/site/ui";
+import AccountNav from "./AccountNav";
 
 export default function SettingsView({ email }: { email: string }) {
   const l = useL();
@@ -15,7 +16,8 @@ export default function SettingsView({ email }: { email: string }) {
   const ok = typed.trim().toUpperCase() === word;
 
   return (
-    <div className="lp-frame ac-page ac-narrow">
+    <div className="lp-frame ac-page ac-narrow ac-settings">
+      <AccountNav />
       <h1 className="lp-h2">{l({ it: "Impostazioni", en: "Settings" })}</h1>
 
       <section className="ac-card">
