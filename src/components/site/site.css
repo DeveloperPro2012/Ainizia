@@ -2766,7 +2766,7 @@ button.lp-pill:disabled {
 }
 
 .ac-settings .ac-card:first-of-type {
-  border-left: 3px solid var(--lp-orange);
+  border-color: rgba(255, 214, 10, 0.4);
 }
 
 .ac-danger-zone {
