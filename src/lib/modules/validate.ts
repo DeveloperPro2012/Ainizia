@@ -47,8 +47,8 @@ function cleanAnswer(q: Question, raw: unknown): Answer | null {
     if (!values.length) return null;
     a.values = values;
   } else {
-    if (typeof r.number !== "number" || !Number.isFinite(r.number) || r.number < 0 || r.number > MAX_NUMBER) return null;
-    a.number = r.number;
+    // Il numero e' la risposta; testo e fonte possono esserci anche prima che il numero sia scritto.
+    if (typeof r.number === "number" && Number.isFinite(r.number) && r.number >= 0 && r.number <= MAX_NUMBER) a.number = r.number;
     if (q.withText) {
       const text = cleanText(r.text, MAX_TEXT);
       if (text) a.text = text;
@@ -57,6 +57,7 @@ function cleanAnswer(q: Question, raw: unknown): Answer | null {
       const source = cleanSource(r.source);
       if (source) a.source = source;
     }
+    if (a.number === undefined && a.text === undefined && a.source === undefined) return null;
   }
   return a;
 }

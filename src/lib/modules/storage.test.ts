@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { moduleDraftKey, parseDraft, serializeDraft } from "./storage.ts";
+import { IDEA_360 } from "./idea-360.ts";
+
+test("la bozza salvata si rilegge uguale", () => {
+  const raw = serializeDraft({ answers: { a1: { status: "answered", text: "Esempio Srl" } }, at: "a2" });
+  assert.deepEqual(parseDraft(IDEA_360, raw), { answers: { a1: { status: "answered", text: "Esempio Srl" } }, at: "a2" });
+});
+
+test("una bozza rovinata o assente riparte da zero", () => {
+  assert.deepEqual(parseDraft(IDEA_360, null), { answers: {} });
+  assert.deepEqual(parseDraft(IDEA_360, "{non json"), { answers: {} });
+  assert.deepEqual(parseDraft(IDEA_360, "[1,2]"), { answers: {}, at: undefined });
+});
+
+test("la bozza di un Free non riporta risposte delle sezioni riservate", () => {
+  const raw = serializeDraft({ answers: { a1: { status: "answered", text: "ok" }, b1: { status: "answered", text: "riservata" } } });
+  assert.deepEqual(Object.keys(parseDraft(IDEA_360, raw, ["a"]).answers), ["a1"]);
+});
+
+test("la chiave della bozza dipende dal modulo", () => {
+  assert.equal(moduleDraftKey("idea"), "ainizia-module-idea");
+});

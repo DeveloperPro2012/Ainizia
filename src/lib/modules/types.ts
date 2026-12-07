@@ -48,6 +48,8 @@ export type Section = {
   title: Text;
   // Le sezioni aperte al piano Free. Le altre sono riservate al Pro.
   free?: boolean;
+  // Solo nella copia mandata a un browser Free: la sezione c'e' (titolo) ma senza domande.
+  locked?: boolean;
   questions: Question[];
 };
 
