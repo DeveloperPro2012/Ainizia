@@ -114,7 +114,8 @@ export function getProgress(mod: ModuleDef, answers: Answers, sectionIds?: strin
 export function badgeFor(q: Question, a: Answer | undefined): BadgeKind | null {
   if (statusOf(q, a) !== "answered") return null;
   if (q.kind !== "number" && q.kind !== "number-source") return null;
-  return q.userEvidence ? "user" : "hypothesis";
+  // Zero conversazioni non e' un dato dell'utente: resta un'ipotesi.
+  return q.userEvidence && (a?.number ?? 0) > 0 ? "user" : "hypothesis";
 }
 
 // Le sezioni aperte a un piano.
