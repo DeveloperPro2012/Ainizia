@@ -73,10 +73,9 @@ function formatAnswer(q: Question, a: Answer, lang: Lang): string {
 export function buildScheda(mod: ModuleDef, answers: Answers, lang: Lang, plan: Plan): Scheda {
   const s = (it: string, en: string) => (lang === "it" ? it : en);
   const { open } = sectionsForPlan(mod, plan);
-  const openIds = open.map((x) => x.id);
   const preview = plan !== "pro";
 
-  const byId = new Map<string, { q: Question; sectionTitle: string }>();
+  const byId = new Map<string, { q: Question }>();
   const gaps: Gap[] = [];
   const clear: Scheda["clear"] = [];
   let total = 0;
@@ -86,7 +85,7 @@ export function buildScheda(mod: ModuleDef, answers: Answers, lang: Lang, plan: 
     let secAnswered = 0;
     let secTotal = 0;
     for (const q of visibleQuestions(mod, sec, answers)) {
-      byId.set(q.id, { q, sectionTitle: sec.title[lang] });
+      byId.set(q.id, { q });
       total++;
       secTotal++;
       const st = statusOf(q, answers[q.id]);

@@ -6,7 +6,7 @@ import { loadModuleAction, saveModuleAction } from "@/app/actions/modules";
 import { mergeAnswers, moduleDraftKey, parseDraft, serializeDraft } from "@/lib/modules/storage";
 import type { Answer, Answers, ModuleDef, Plan, Question } from "@/lib/modules/types";
 import { MAX_SOURCE, MAX_TEXT } from "@/lib/modules/validate";
-import { useL, useSite } from "@/components/site/ui";
+import { useL } from "@/components/site/ui";
 import { Badge, HelpButton } from "./parts";
 
 // sync: salvataggio anche nell'account (solo se l'interruttore e' acceso e l'utente e' collegato).
@@ -16,7 +16,6 @@ type View = "intro" | "question" | "end";
 
 export default function ModuleWizard({ def, plan, schedaHref, sync = false }: Props) {
   const l = useL();
-  const { lang } = useSite();
   const key = moduleDraftKey(def.id);
   const openIds = useMemo(() => def.sections.filter((s) => !s.locked).map((s) => s.id), [def]);
   const lockedSections = def.sections.filter((s) => s.locked);
@@ -337,7 +336,7 @@ export default function ModuleWizard({ def, plan, schedaHref, sync = false }: Pr
         </div>
         {q.warning && <p className="md-note">{l(q.warning)}</p>}
 
-        <QuestionInput q={q} a={a} status={status} lang={lang} onChange={(v) => put(q.id, v)} />
+        <QuestionInput q={q} a={a} status={status} onChange={(v) => put(q.id, v)} />
 
         {badge && (
           <p className="md-badge-row">
@@ -389,13 +388,11 @@ function QuestionInput({
   q,
   a,
   status,
-  lang,
   onChange,
 }: {
   q: Question;
   a: Answer | undefined;
   status: ReturnType<typeof statusOf>;
-  lang: "it" | "en";
   onChange: (v: Answer | null) => void;
 }) {
   const l = useL();
@@ -509,7 +506,7 @@ function QuestionInput({
             maxLength={MAX_SOURCE}
             placeholder="https://"
             defaultValue={cur?.source ?? ""}
-            key={`${q.id}-s-${status === "unknown" ? "u" : "a"}-${lang}`}
+            key={`${q.id}-s-${status === "unknown" ? "u" : "a"}`}
             onChange={(e) => set({ source: e.target.value })}
           />
         </>
