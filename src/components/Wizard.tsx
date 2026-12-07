@@ -319,7 +319,7 @@ export default function Wizard({ questions, logos, projectId, initialAnswers }: 
     try {
       const res = projectId ? await saveVersionAction(projectId, clean) : await generateReportAction(clean);
       if (!res.ok) {
-        setError(res.error === "Devi accedere per salvare." ? "La sessione è scaduta. Accedi di nuovo." : res.error === "Mancano risposte" ? "Mancano delle risposte. Torna indietro e completa le domande." : "Qualcosa non ha funzionato. Riprova.");
+        setError("code" in res && res.code === "limit_reports" ? "Hai usato i 3 report di questo mese, il massimo del piano Free. Passa a Pro o riprova dal 1° del mese prossimo." : res.error === "Devi accedere per salvare." ? "La sessione è scaduta. Accedi di nuovo." : res.error === "Mancano risposte" ? "Mancano delle risposte. Torna indietro e completa le domande." : "Qualcosa non ha funzionato. Riprova.");
       } else {
         setResult({ report: res.report });
       }

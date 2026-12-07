@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { deleteProjectAction, renameProjectAction, restartFromAction } from "@/app/actions/projects";
 import { useL, useSite } from "@/components/site/ui";
 import { fmtDate, typeName } from "./fmt";
+import { LIMIT_MSG } from "./limits";
 
 type Project = { id: string; name: string; product_type: string; created_at: string; updated_at: string };
 type Rep = { id: string; created_at: string; markdown: string };
@@ -60,7 +61,7 @@ export default function ProjectView({ project, reports }: { project: Project; re
     setError("");
     start(async () => {
       const res = await restartFromAction(project.id);
-      if (!res.ok) setError(res.error);
+      if (!res.ok) setError(res.code ? l(LIMIT_MSG[res.code]) : res.error);
       else router.push(`/progetti/${res.id}/modifica`);
     });
   }

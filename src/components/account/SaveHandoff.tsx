@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { saveProjectAction } from "@/app/actions/projects";
 import { DRAFT_KEY } from "@/lib/draft";
 import { useL } from "@/components/site/ui";
+import { LIMIT_MSG } from "./limits";
 
 // Dopo l'accesso: prende le risposte rimaste nel browser, le porta
 // nell'account e cancella la bozza locale.
@@ -30,7 +31,7 @@ export default function SaveHandoff() {
     }
     const res = await saveProjectAction(answers);
     if (!res.ok) {
-      setMessage(res.error);
+      setMessage(res.code ? l(LIMIT_MSG[res.code]) : res.error);
       setState("error");
       return;
     }
@@ -80,6 +81,8 @@ export default function SaveHandoff() {
           </p>
           <div className="ac-row">
             <button type="button" className="lp-pill lp-pill-fill" onClick={() => void run()}>{l({ it: "Riprova", en: "Try again" })}</button>
+            <a className="lp-pill" href="/progetti">{l({ it: "I miei progetti", en: "My projects" })}</a>
+            <a className="lp-pill" href="/prezzi">{l({ it: "Vedi i piani", en: "See plans" })}</a>
           </div>
         </>
       )}

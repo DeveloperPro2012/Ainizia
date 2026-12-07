@@ -10,7 +10,17 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { MAX_MARKDOWN_BYTES, TYPE_TO_DB, validateAnswers } from "@/lib/validate";
 
-type Fail = { ok: false; error: string };
+export type LimitCode = "limit_projects" | "limit_reports";
+type Fail = { ok: false; error: string; code?: LimitCode };
+
+// Il database rifiuta oltre il limite del piano: lo trasformiamo in un codice
+// che il browser traduce in un messaggio chiaro.
+function limitFail(e: { message?: string } | null): Fail | null {
+  const m = e?.message ?? "";
+  if (m.includes("limit_projects")) return { ok: false, error: "Limite progetti raggiunto", code: "limit_projects" };
+  if (m.includes("limit_reports")) return { ok: false, error: "Limite report raggiunto", code: "limit_reports" };
+  return null;
+}
 const NOT_LOGGED: Fail = { ok: false, error: "Devi accedere per salvare." };
 const GENERIC: Fail = { ok: false, error: "Qualcosa non ha funzionato. Riprova." };
 
@@ -41,18 +51,15 @@ export async function saveProjectAction(raw: unknown): Promise<{ ok: true; id: s
   const p = await prepare(raw);
   if ("fail" in p) return p.fail!;
   const supabase = await createClient();
-  const { data: project, error } = await supabase
-    .from("projects")
-    .insert({ name: defaultName(p.type), product_type: p.dbType, answers: p.answers })
-    .select("id")
-    .single();
-  if (error || !project) return GENERIC;
-  const { error: e2 } = await supabase
-    .from("reports")
-    .insert({ project_id: project.id, markdown: p.report.markdown, answers: p.answers });
-  if (e2) return GENERIC;
+  const { data: id, error } = await supabase.rpc("create_project_with_report", {
+    p_name: defaultName(p.type),
+    p_type: p.dbType,
+    p_answers: p.answers,
+    p_markdown: p.report.markdown,
+  });
+  if (error || !id) return limitFail(error) ?? GENERIC;
   revalidatePath("/progetti");
-  return { ok: true, id: project.id };
+  return { ok: true, id: id as string };
 }
 
 // Nuova versione: aggiorna le risposte del progetto e aggiunge un report datato.
@@ -65,17 +72,13 @@ export async function saveVersionAction(
   const p = await prepare(raw);
   if ("fail" in p) return p.fail!;
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("projects")
-    .update({ product_type: p.dbType, answers: p.answers })
-    .eq("id", projectId)
-    .select("id")
-    .single();
-  if (error || !data) return GENERIC;
-  const { error: e2 } = await supabase
-    .from("reports")
-    .insert({ project_id: projectId, markdown: p.report.markdown, answers: p.answers });
-  if (e2) return GENERIC;
+  const { error } = await supabase.rpc("add_report_version", {
+    p_project: projectId,
+    p_type: p.dbType,
+    p_answers: p.answers,
+    p_markdown: p.report.markdown,
+  });
+  if (error) return limitFail(error) ?? GENERIC;
   revalidatePath("/progetti");
   revalidatePath(`/progetti/${projectId}`);
   return { ok: true, report: p.report };
@@ -116,7 +119,7 @@ export async function restartFromAction(projectId: string): Promise<{ ok: true; 
     .insert({ name: `Copia di ${src.name}`.slice(0, 120), product_type: src.product_type, answers: src.answers })
     .select("id")
     .single();
-  if (error || !copy) return GENERIC;
+  if (error || !copy) return limitFail(error) ?? GENERIC;
   revalidatePath("/progetti");
   return { ok: true, id: copy.id };
 }
