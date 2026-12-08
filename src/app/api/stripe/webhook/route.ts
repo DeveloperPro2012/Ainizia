@@ -3,6 +3,8 @@ import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
 import { syncSubscription } from "@/lib/subscription";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { appUrl, sendEmail } from "@/lib/email";
+import { formatAmount, paymentFailed, paymentReceived, subscriptionCanceled } from "@/lib/email-templates";
 
 export const runtime = "nodejs";
 
@@ -24,13 +26,27 @@ async function handle(stripe: Stripe, event: Stripe.Event) {
     }
     case "customer.subscription.created":
     case "customer.subscription.updated":
-    case "customer.subscription.deleted":
       await syncSubscription(stripe, event.data.object.id);
       return;
+    case "customer.subscription.deleted": {
+      const sub = event.data.object;
+      await syncSubscription(stripe, sub.id);
+      const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+      const customer = await stripe.customers.retrieve(customerId).catch(() => null);
+      if (customer && !customer.deleted) await sendEmail(customer.email, subscriptionCanceled(appUrl()));
+      return;
+    }
     case "invoice.paid":
     case "invoice.payment_failed": {
-      const id = subIdFromInvoice(event.data.object);
+      const inv = event.data.object;
+      const id = subIdFromInvoice(inv);
       if (id) await syncSubscription(stripe, id);
+      // Le email sono accessorie: se non partono, il pagamento resta registrato.
+      if (event.type === "invoice.paid") {
+        if (inv.amount_paid > 0) await sendEmail(inv.customer_email, paymentReceived(appUrl(), formatAmount(inv.amount_paid, inv.currency)));
+      } else {
+        await sendEmail(inv.customer_email, paymentFailed(appUrl()));
+      }
       return;
     }
     default:
