@@ -4,6 +4,8 @@ import type { ModuleDef, Plan } from "@/lib/modules/types";
 import { STAGES } from "@/lib/modules/path";
 import { useL, useSite } from "@/components/site/ui";
 import type { DashboardData } from "@/lib/dashboard";
+import { useState } from "react";
+import Onboarding from "./Onboarding";
 import { usePathProgress } from "./usePath";
 
 function Icon({ children }: { children: React.ReactNode }) {
@@ -11,6 +13,7 @@ function Icon({ children }: { children: React.ReactNode }) {
 }
 
 const TYPE_LABEL: Record<string, { it: string; en: string }> = {
+  idea: { it: "Idea", en: "Idea" },
   sito: { it: "Sito web", en: "Website" },
   webapp: { it: "Web app", en: "Web app" },
   ecom: { it: "E-commerce", en: "E-commerce" },
@@ -23,6 +26,7 @@ const WEEKDAYS = { it: ["L", "M", "M", "G", "V", "S", "D"], en: ["M", "T", "W", 
 export default function PathView({ def, plan, data }: { def: ModuleDef; plan: Plan; data: DashboardData }) {
   const l = useL();
   const { lang } = useSite();
+  const [guide, setGuide] = useState(0);
   const progress = usePathProgress(def);
   const idea = progress?.idea ?? 0;
   const product = progress?.product ?? 0;
@@ -40,12 +44,16 @@ export default function PathView({ def, plan, data }: { def: ModuleDef; plan: Pl
 
   return (
     <div className="md-dashboard">
+      <Onboarding signedIn={data.signedIn} seen={data.onboarded} openSignal={guide} />
       <header className="md-dashboard-head">
         <div>
           <h1>{data.name ? l({ it: `Ciao ${data.name}`, en: `Hi ${data.name}` }) : l({ it: "Ciao", en: "Hi" })}</h1>
           <p>{l({ it: "Ecco il punto da cui ripartire con i tuoi progetti.", en: "Here is where to pick up your projects." })}</p>
         </div>
-        <a className="md-dash-action" href="/questionario">{l({ it: "Nuovo progetto", en: "New project" })}</a>
+        <div className="md-head-actions">
+          <button type="button" className="md-dash-action" onClick={() => setGuide((n) => n + 1)}>{l({ it: "Guida", en: "Guide" })}</button>
+          <a className="md-dash-action" href="/questionario">{l({ it: "Nuovo progetto", en: "New project" })}</a>
+        </div>
       </header>
 
       <div className="md-widget-grid">

@@ -16,3 +16,11 @@ export async function updateNameAction(name: string): Promise<{ ok: true } | { o
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+// La guida iniziale e' stata vista (o saltata): non si mostra piu' da sola.
+export async function completeOnboardingAction(): Promise<void> {
+  const user = await getUser();
+  if (!user) return;
+  const supabase = await createClient();
+  await supabase.auth.updateUser({ data: { onboarded: true } });
+}

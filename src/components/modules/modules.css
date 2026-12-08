@@ -894,3 +894,18 @@ button.md-sec:hover {
 .md-project-name { margin-top: 8px; color: var(--lp-bright); }
 .md-last-name { display: block; font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
 .md-widget-time a, .md-widget-usage a { align-self: flex-start; margin-top: auto; color: var(--lp-orange); font-size: 14px; text-decoration: none; }
+
+/* Guida iniziale */
+.md-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.md-ob-back { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(10, 10, 10, .72); }
+.md-ob { width: min(480px, 100%); padding: 28px; border: 1px solid #3a3a3a; border-radius: 16px; background: #1b1b1b; color: var(--lp-ink); }
+.md-ob h2 { margin: 4px 0 12px; color: var(--lp-bright); font-size: 24px; line-height: 1.2; }
+.md-ob p { margin: 0 0 14px; font-size: 16px; line-height: 1.55; }
+.md-ob .md-ob-count { margin: 0; color: var(--lp-soft); font-size: 13px; }
+.md-ob-dots { display: flex; gap: 6px; margin: 4px 0 20px; }
+.md-ob-dots i { width: 8px; height: 8px; border-radius: 50%; background: #3a3a3a; }
+.md-ob-dots i.on { background: var(--lp-orange); }
+.md-ob-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.md-ob-actions > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.md-ob-skip { min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--lp-soft); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.md-ob-skip:hover { color: var(--lp-bright); }

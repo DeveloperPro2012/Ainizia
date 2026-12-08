@@ -8,6 +8,7 @@ export type DashProject = { id: string; name: string; productType: string; updat
 export type DashDay = { key: string; day: number; weekday: number; today: boolean; reports: number; projects: number };
 export type DashboardData = {
   signedIn: boolean;
+  onboarded: boolean | null; // null per gli ospiti: la guida si ricorda nel browser
   name: string | null;
   email: string | null;
   usage: { projects: number; maxProjects: number; reports: number; maxReports: number } | null;
@@ -44,7 +45,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   const week = currentWeek();
   const empty = week.map((w) => ({ ...w, reports: 0, projects: 0 }));
   const user = await getUser();
-  if (!user) return { signedIn: false, name: null, email: null, usage: null, lastProject: null, projectCount: 0, week: empty };
+  if (!user) return { signedIn: false, onboarded: null, name: null, email: null, usage: null, lastProject: null, projectCount: 0, week: empty };
 
   const supabase = await createClient();
   const since = new Date(Date.now() - 8 * 86400000).toISOString();
@@ -67,6 +68,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   const last = projects?.[0];
   return {
     signedIn: true,
+    onboarded: user.user_metadata?.onboarded === true,
     name: nameFromUser(user.user_metadata, user.email ?? null),
     email: user.email ?? null,
     usage: row ? { projects: row.projects, maxProjects: row.max_projects, reports: row.reports, maxReports: row.max_reports } : null,
