@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import SiteFooter from "@/components/site/SiteFooter";
-import SiteHeader from "@/components/site/SiteHeader";
+import AppFrame from "@/components/site/AppFrame";
 import { SiteProvider } from "@/components/site/ui";
 import { ALL_LOGOS } from "@/components/site/data";
 import { logoMap } from "@/lib/logos";
@@ -12,9 +11,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   return (
     <SiteProvider logos={logoMap(ALL_LOGOS)} signedIn={!!user}>
       <div className="lp">
-        <SiteHeader />
-        <main>{children}</main>
-        <SiteFooter />
+        <AppFrame email={user?.email ?? null}>{children}</AppFrame>
       </div>
     </SiteProvider>
   );
