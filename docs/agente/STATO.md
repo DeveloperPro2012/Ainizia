@@ -11,4 +11,9 @@ Da fare:
 - Applicare la migrazione al database di sviluppo e salvare conversazioni nell'account.
 - Collegare Anthropic (chiave, modello, costi, prompt definitivo).
 - Rimuovere dal codice le tappe e i moduli non più usati (percorso/idea, prodotto, ProductGate, usePath) dopo il via.
-- Accesso con password e codice (azioni già pensate, file auth-flow.ts non ancora scritto).
+
+
+Fatto dopo (stesso ramo):
+- Accesso con email, password e codice; registrazione con nome, cognome, paese, azienda, provenienza e consensi; recupero password; cookie firmato per dispositivo (30 giorni) controllato nel proxy; AUTH_COOKIE_SECRET compilato in .env.local.
+- Email Resend (pagamento ricevuto, fallito, disdetta) dal webhook Stripe, spente senza chiave.
+- Utenti già esistenti (senza password): usare "Password dimenticata" una volta.
