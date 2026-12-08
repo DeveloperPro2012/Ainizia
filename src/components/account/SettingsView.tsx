@@ -2,12 +2,18 @@
 
 import { useState, useTransition } from "react";
 import { deleteAccountAction } from "@/app/actions/projects";
+import { updateNameAction } from "@/app/actions/profile";
 import { useL, useSite } from "@/components/site/ui";
 import AccountNav from "./AccountNav";
+import SettingsTabs from "./SettingsTabs";
+import "@/components/site/subscription.css";
 
-export default function SettingsView({ email }: { email: string }) {
+export default function SettingsView({ email, name: savedName }: { email: string; name: string }) {
   const l = useL();
   const { lang } = useSite();
+  const [name, setName] = useState(savedName);
+  const [nameMsg, setNameMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [savingName, startName] = useTransition();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
@@ -18,11 +24,31 @@ export default function SettingsView({ email }: { email: string }) {
   return (
     <div className="lp-frame ac-page ac-narrow ac-settings">
       <AccountNav />
-      <h1 className="lp-h2">{l({ it: "Impostazioni", en: "Settings" })}</h1>
+      <SettingsTabs current="/impostazioni" />
 
       <section className="ac-card">
         <h2 className="ac-h3">{l({ it: "Account", en: "Account" })}</h2>
         <p className="ac-muted">{email}</p>
+        <form
+          className="sb-name"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setNameMsg(null);
+            startName(async () => {
+              const res = await updateNameAction(name);
+              setNameMsg(res.ok
+                ? { ok: true, text: l({ it: "Nome salvato.", en: "Name saved." }) }
+                : { ok: false, text: res.error });
+            });
+          }}
+        >
+          <label htmlFor="profile-name">{l({ it: "Nome", en: "Name" })}</label>
+          <div className="sb-name-row">
+            <input id="profile-name" value={name} maxLength={60} autoComplete="given-name" onChange={(e) => setName(e.target.value)} placeholder={l({ it: "Come vuoi essere chiamato", en: "How you want to be called" })} />
+            <button type="submit" className="sb-btn" disabled={savingName}>{savingName ? l({ it: "Salvo", en: "Saving" }) : l({ it: "Salva", en: "Save" })}</button>
+          </div>
+          {nameMsg && <p className={nameMsg.ok ? "ac-muted" : "ac-err"} role={nameMsg.ok ? "status" : "alert"}>{nameMsg.text}</p>}
+        </form>
         <p><a className="lp-pill" href="/abbonamento">{l({ it: "Il tuo abbonamento", en: "Your subscription" })}</a></p>
       </section>
 

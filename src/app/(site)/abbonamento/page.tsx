@@ -1,6 +1,8 @@
 import { SubscriptionView } from "@/components/site/subscription";
 import type { SubInfo, Usage } from "@/components/site/subscription";
 import { getUser } from "@/lib/auth";
+import { getBillingInfo } from "@/lib/billing-info";
+import type { BillingInfo } from "@/lib/billing-info";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ checkout?: string; error?: string }> }) {
@@ -9,18 +11,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   let plan: "free" | "pro" | "team" = "free";
   let sub: SubInfo | null = null;
   let usage: Usage | null = null;
+  let billing: BillingInfo | null = null;
+  let email: string | null = null;
   if (user) {
     const supabase = await createClient();
     const [{ data: profile }, { data: s }, { data: u }] = await Promise.all([
       supabase.from("profiles").select("plan").maybeSingle(),
       supabase
         .from("subscriptions")
-        .select("status, interval, current_period_end, cancel_at_period_end, payment_failed_at, stripe_subscription_id")
+        .select("status, interval, current_period_end, cancel_at_period_end, payment_failed_at, stripe_subscription_id, stripe_customer_id")
         .maybeSingle(),
       supabase.rpc("my_usage"),
     ]);
     if (profile?.plan === "pro" || profile?.plan === "team") plan = profile.plan;
-    if (s) sub = s as SubInfo;
+    email = user.email ?? null;
+    if (s) {
+      const { stripe_customer_id, ...rest } = s as SubInfo & { stripe_customer_id: string | null };
+      sub = rest;
+      billing = await getBillingInfo(stripe_customer_id);
+    }
     const row = Array.isArray(u) ? u[0] : null;
     if (row) usage = row as Usage;
   }
@@ -30,6 +39,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
       signedIn={!!user}
       sub={sub}
       usage={usage}
+      billing={billing}
+      email={email}
       checkout={sp.checkout === "ok"}
       error={sp.error ?? null}
     />

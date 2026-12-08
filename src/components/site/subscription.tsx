@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { openPortalAction } from "@/app/actions/billing";
 import { PLAN_LIST, eur, monthlyPrice } from "./pricing";
 import { Reveal, useL, useSite } from "./ui";
-import AccountNav from "@/components/account/AccountNav";
+import SettingsTabs from "@/components/account/SettingsTabs";
+import type { BillingInfo } from "@/lib/billing-info";
+import "./subscription.css";
 
 export type SubInfo = {
   status: string | null;
@@ -26,6 +28,8 @@ export function SubscriptionView({
   signedIn,
   sub,
   usage,
+  billing,
+  email,
   checkout,
   error,
 }: {
@@ -33,6 +37,8 @@ export function SubscriptionView({
   signedIn: boolean;
   sub: SubInfo | null;
   usage: Usage | null;
+  billing: BillingInfo | null;
+  email: string | null;
   checkout: boolean;
   error: string | null;
 }) {
@@ -72,110 +78,197 @@ export function SubscriptionView({
         ? t("Qualcosa non ha funzionato con il pagamento. Riprova tra poco.", "Something went wrong with the payment. Please try again shortly.")
         : null;
 
+  const locale = lang === "it" ? "it-IT" : "en-GB";
+  const money = (n: number, cur: string) => new Intl.NumberFormat(locale, { style: "currency", currency: cur.toUpperCase() }).format(n);
+  const shortDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
+  const price = monthlyPrice(current, sub?.interval === "year") ?? 0;
+  const portal = (label: string) => (
+    <form action={openPortalAction}>
+      <button type="submit" className="sb-btn">{label}</button>
+    </form>
+  );
+  const canPortal = signedIn && hasCustomer && !!sub?.stripe_subscription_id;
+
   return (
-    <div className="lp-frame lp-subscription">
-      <section className="lp-section lp-subscription-section">
-        <AccountNav />
-        <div className="lp-subscription-head">
-          <h1 className="lp-h2">{l(t("Il tuo abbonamento", "Your subscription"))}</h1>
-        </div>
+    <div className="lp-frame lp-subscription sb-page">
+      <SettingsTabs current="/abbonamento" />
 
-        {errMsg && <p className="ac-err" role="alert">{l(errMsg)}</p>}
-        {confirming && (
-          <p className="ac-muted" role="status">
-            {l(t("Stiamo confermando il pagamento. Questa pagina si aggiorna da sola.", "We are confirming your payment. This page updates by itself."))}
-          </p>
-        )}
-        {past && (
-          <p className="ac-err" role="alert">
-            {l(t(
-              "L'ultimo pagamento non è andato a buon fine. Pro resta attivo per ora: aggiorna la carta da «Gestisci abbonamento» per non perderlo.",
-              "Your last payment did not go through. Pro stays active for now: update your card in “Manage subscription” so you don't lose it.",
-            ))}
-          </p>
-        )}
+      {errMsg && <p className="ac-err" role="alert">{l(errMsg)}</p>}
+      {confirming && (
+        <p className="ac-muted" role="status">
+          {l(t("Stiamo confermando il pagamento. Questa pagina si aggiorna da sola.", "We are confirming your payment. This page updates by itself."))}
+        </p>
+      )}
+      {past && (
+        <p className="ac-err" role="alert">
+          {l(t(
+            "L'ultimo pagamento non è andato a buon fine. Pro resta attivo per ora: aggiorna la carta da «Gestisci abbonamento» per non perderlo.",
+            "Your last payment did not go through. Pro stays active for now: update your card in “Manage subscription” so you don't lose it.",
+          ))}
+        </p>
+      )}
 
-        <Reveal>
-          <article className="lp-subscription-hero">
-            <div className="lp-subscription-plan">
-              <span>{l(t("Piano attuale", "Current plan"))}</span>
-              <strong className="lp-subscription-plan-name">{l(current.name)}</strong>
-              {isPaid && sub ? (
-                <>
-                  <p>
-                    {sub.interval === "year" ? l(t("Pagamento annuale", "Billed yearly")) : l(t("Pagamento mensile", "Billed monthly"))}
-                  </p>
-                  {sub.cancel_at_period_end ? (
-                    <p>{l(t(`Disdetta attiva: resta Pro fino al ${date(sub.current_period_end)}.`, `Cancellation set: you stay on Pro until ${date(sub.current_period_end)}.`))}</p>
-                  ) : (
-                    <p>{l(t(`Si rinnova il ${date(sub.current_period_end)}.`, `Renews on ${date(sub.current_period_end)}.`))}</p>
-                  )}
-                </>
-              ) : (
-                <>
-                  <p>{l(t("Nessun abbonamento attivo", "No active subscription"))}</p>
-                  <p>{signedIn ? l(t("Stai usando il piano gratuito. Non paghi nulla.", "You are on the free plan. You pay nothing.")) : l(t("Accedi per vedere il tuo piano.", "Log in to see your plan."))}</p>
-                </>
+      <Reveal>
+        <section className="sb-card" aria-labelledby="sb-plan-title">
+          <div className="sb-card-head">
+            <h2 id="sb-plan-title">
+              {l(t("Il tuo piano", "Your plan"))}
+              {isPaid && sub?.current_period_end && !sub.cancel_at_period_end && (
+                <span>{l(t(`Si rinnova il ${date(sub.current_period_end)}`, `Renews on ${date(sub.current_period_end)}`))}</span>
+              )}
+              {isPaid && sub?.current_period_end && sub.cancel_at_period_end && (
+                <span>{l(t(`Disdetta attiva fino al ${date(sub.current_period_end)}`, `Cancellation set, active until ${date(sub.current_period_end)}`))}</span>
+              )}
+            </h2>
+            <a className="sb-btn" href="/prezzi">{l(t("Cambia piano", "Change plan"))}</a>
+          </div>
+          <div className="sb-cols">
+            <div className="sb-col">
+              <span className="sb-label">{l(current.name)}</span>
+              <strong className="sb-big">
+                {isPaid ? `${eur(price, lang)}${l(t("/mese", "/month"))}` : l(t("Gratuito", "Free"))}
+              </strong>
+              <p>
+                {isPaid && sub
+                  ? sub.interval === "year" ? l(t("Pagamento annuale", "Billed yearly")) : l(t("Pagamento mensile", "Billed monthly"))
+                  : signedIn
+                    ? l(t("Non paghi nulla.", "You pay nothing."))
+                    : l(t("Accedi per vedere il tuo piano.", "Log in to see your plan."))}
+              </p>
+              {!signedIn && <a className="sb-link" href="/login?next=/abbonamento">{l(t("Accedi", "Log in"))}</a>}
+              {signedIn && !isPaid && (
+                <a className="sb-link" href={`/api/stripe/checkout?interval=month&lang=${lang}`}>
+                  {l(t(`Passa a Pro, ${eur(monthlyPrice(pro, false) ?? 0, "it")} al mese`, `Upgrade to Pro, ${eur(monthlyPrice(pro, false) ?? 0, "en")} a month`))}
+                </a>
+              )}
+              {signedIn && !isPaid && (
+                <a className="sb-link" href={`/api/stripe/checkout?interval=year&lang=${lang}`}>
+                  {l(t(`Annuale, ${eur(yearly, "it")} al mese (-20%)`, `Yearly, ${eur(yearly, "en")} a month (-20%)`))}
+                </a>
               )}
             </div>
-            {usage && (
-              <div className="lp-subscription-usage">
-                <span>{l(t("Report questo mese", "Reports this month"))}</span>
-                <strong>{isPaid ? l(t("Senza limiti pratici", "No practical limit")) : `${usage.reports} ${l(t("di", "of"))} ${usage.max_reports}`}</strong>
-                <span>{l(t("Progetti salvati", "Saved projects"))}</span>
-                <strong>{isPaid ? usage.projects : `${usage.projects} ${l(t("di", "of"))} ${usage.max_projects}`}</strong>
-              </div>
-            )}
-          </article>
-        </Reveal>
-
-        {sub?.cancel_at_period_end && (
-          <aside className="lp-subscription-goodbye">
-            <img src="/ainizia-mascot-goodbye-v1.png" alt="" />
-            <div>
-              <strong>{l(t("Ci salutiamo alla fine del periodo", "We will say goodbye at the end of the period"))}</strong>
-              <p>{l(t("Fino a quella data puoi continuare a usare tutte le funzioni Pro. I tuoi progetti restano nel tuo account.", "Until then, you can keep using all Pro features. Your projects remain in your account."))}</p>
+            <div className="sb-col">
+              <span className="sb-label">{l(t("Utilizzo", "Usage"))}</span>
+              {usage ? (
+                <>
+                  <strong className="sb-mid">
+                    {isPaid ? l(t("Report senza limiti pratici", "Reports with no practical limit")) : `${usage.reports} ${l(t("di", "of"))} ${usage.max_reports} ${l(t("report questo mese", "reports this month"))}`}
+                  </strong>
+                  <p>
+                    {isPaid ? `${usage.projects} ${l(t("progetti salvati", "saved projects"))}` : `${usage.projects} ${l(t("di", "of"))} ${usage.max_projects} ${l(t("progetti salvati", "saved projects"))}`}
+                  </p>
+                </>
+              ) : (
+                <p>{l(t("Accedi per vedere l'uso del tuo piano.", "Log in to see your plan usage."))}</p>
+              )}
+              {canPortal && <div>{portal(l(t("Gestisci abbonamento", "Manage subscription")))}</div>}
             </div>
-          </aside>
-        )}
+          </div>
+        </section>
+      </Reveal>
 
-        {nearReports && (
-          <p className="ac-muted">{l(t("Stai finendo i report del mese. Con Pro non hai questo limite.", "You are running out of reports this month. Pro has no such limit."))}</p>
-        )}
-        {nearProjects && !overProjects && (
-          <p className="ac-muted">{l(t("Hai raggiunto il limite di progetti del piano Free. Con Pro puoi salvarne quanti ne vuoi.", "You reached the Free plan project limit. With Pro you can save as many as you like."))}</p>
-        )}
-        {overProjects && (
-          <p className="ac-muted">
-            {l(t(
-              `Hai ${usage!.projects} progetti: restano tutti leggibili, ma non puoi crearne di nuovi finché non passi a Pro o ne elimini.`,
-              `You have ${usage!.projects} projects: they all stay readable, but you cannot create new ones until you upgrade or delete some.`,
-            ))}
-          </p>
-        )}
+      {sub?.cancel_at_period_end && (
+        <aside className="lp-subscription-goodbye">
+          <img src="/ainizia-mascot-goodbye-v1.png" alt="" />
+          <div>
+            <strong>{l(t("Ci salutiamo alla fine del periodo", "We will say goodbye at the end of the period"))}</strong>
+            <p>{l(t("Fino a quella data puoi continuare a usare tutte le funzioni Pro. I tuoi progetti restano nel tuo account.", "Until then, you can keep using all Pro features. Your projects stay in your account."))}</p>
+          </div>
+        </aside>
+      )}
 
-        <div className="ac-row">
-          {!signedIn && <a className="lp-pill lp-pill-fill" href="/login?next=/abbonamento">{l(t("Accedi", "Log in"))}</a>}
-          {signedIn && !isPaid && (
-            <>
-              <a className="lp-pill lp-pill-fill" href={`/api/stripe/checkout?interval=month&lang=${lang}`}>
-                {l(t(`Passa a Pro, ${eur(monthlyPrice(pro, false) ?? 0, "it")} al mese`, `Upgrade to Pro, ${eur(monthlyPrice(pro, false) ?? 0, "en")} a month`))}
-              </a>
-              <a className="lp-pill" href={`/api/stripe/checkout?interval=year&lang=${lang}`}>
-                {l(t(`Annuale, ${eur(yearly, "it")} al mese (-20%)`, `Yearly, ${eur(yearly, "en")} a month (-20%)`))}
-              </a>
-            </>
-          )}
-          {signedIn && hasCustomer && sub?.stripe_subscription_id && (
-            <form action={openPortalAction}>
-              <button type="submit" className={isPaid ? "lp-pill lp-pill-fill" : "lp-pill"}>
-                {l(t("Gestisci abbonamento", "Manage subscription"))}
-              </button>
-            </form>
-          )}
-          <a className="lp-pill" href="/prezzi">{l(t("Vedi i piani", "See plans"))}</a>
+      {nearReports && (
+        <p className="ac-muted">{l(t("Stai finendo i report del mese. Con Pro non hai questo limite.", "You are running out of reports this month. Pro has no such limit."))}</p>
+      )}
+      {nearProjects && !overProjects && (
+        <p className="ac-muted">{l(t("Hai raggiunto il limite di progetti del piano Free. Con Pro puoi salvarne quanti ne vuoi.", "You reached the Free plan project limit. With Pro you can save as many as you like."))}</p>
+      )}
+      {overProjects && (
+        <p className="ac-muted">
+          {l(t(
+            `Hai ${usage!.projects} progetti: restano tutti leggibili, ma non puoi crearne di nuovi finché non passi a Pro o ne elimini.`,
+            `You have ${usage!.projects} projects: they all stay readable, but you cannot create new ones until you upgrade or delete some.`,
+          ))}
+        </p>
+      )}
+
+      {isPaid && (
+        <div className="sb-two">
+          <section className="sb-card" aria-labelledby="sb-bill-title">
+            <div className="sb-card-head">
+              <h2 id="sb-bill-title">{l(t("Dati di fatturazione", "Billing details"))}</h2>
+              {canPortal && portal(l(t("Modifica", "Edit")))}
+            </div>
+            {billing && (billing.name || billing.email || billing.address) ? (
+              <div className="sb-facts">
+                <div>
+                  <strong>{billing.name ?? email}</strong>
+                  <p>{billing.email ?? email}</p>
+                </div>
+                <div>
+                  <strong>{l(t("Indirizzo", "Address"))}</strong>
+                  <p>{billing.address ?? l(t("Non ancora inserito", "Not added yet"))}</p>
+                </div>
+              </div>
+            ) : (
+              <p className="sb-empty">{l(t("Nessun dato di fatturazione disponibile.", "No billing details available."))}</p>
+            )}
+          </section>
+          <section className="sb-card" aria-labelledby="sb-card-title">
+            <div className="sb-card-head">
+              <h2 id="sb-card-title">{l(t("Carta", "Card"))}</h2>
+              {canPortal && portal(l(t("Aggiorna", "Update")))}
+            </div>
+            {billing?.card ? (
+              <div className="sb-facts">
+                <div>
+                  <strong className="sb-brand">{billing.card.brand.toUpperCase()}</strong>
+                </div>
+                <div>
+                  <strong>{l(t("Termina con", "Ending in"))} {billing.card.last4}</strong>
+                  <p>{l(t("Scade", "Expires"))} {String(billing.card.expMonth).padStart(2, "0")}/{billing.card.expYear}</p>
+                </div>
+              </div>
+            ) : (
+              <p className="sb-empty">{l(t("Nessuna carta da mostrare.", "No card to show."))}</p>
+            )}
+          </section>
         </div>
-      </section>
+      )}
+
+      {isPaid && (
+        <section className="sb-card" aria-labelledby="sb-inv-title">
+          <div className="sb-card-head">
+            <h2 id="sb-inv-title">{l(t("Fatture", "Invoices"))}</h2>
+          </div>
+          {billing && billing.invoices.length > 0 ? (
+            <div className="sb-table-wrap">
+              <table className="sb-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{l(t("Data", "Date"))}</th>
+                    <th scope="col">{l(t("Numero", "Number"))}</th>
+                    <th scope="col">{l(t("Totale", "Total"))}</th>
+                    <th scope="col"><span className="sb-sr">{l(t("Ricevuta", "Receipt"))}</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {billing.invoices.map((inv) => (
+                    <tr key={inv.number}>
+                      <td>{shortDate(inv.date)}</td>
+                      <td>{inv.number}</td>
+                      <td>{money(inv.total, inv.currency)}</td>
+                      <td>{inv.url ? <a className="sb-link" href={inv.url} target="_blank" rel="noopener noreferrer">{l(t("Apri", "Open"))}</a> : null}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="sb-empty">{l(t("Nessuna fattura ancora.", "No invoices yet."))}</p>
+          )}
+        </section>
+      )}
     </div>
   );
 }
