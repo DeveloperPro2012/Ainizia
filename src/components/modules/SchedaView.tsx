@@ -5,6 +5,8 @@ import { buildSchedaAction } from "@/app/actions/modules";
 import { gapReason } from "@/lib/modules/scheda";
 import type { Scheda } from "@/lib/modules/scheda";
 import { moduleDraftKey } from "@/lib/modules/storage";
+import { ideaToQuestionnaire } from "@/lib/modules/handoff";
+import { DRAFT_KEY } from "@/lib/draft";
 import type { Text } from "@/lib/modules/types";
 import { useL, useSite } from "@/components/site/ui";
 import { Badge } from "./parts";
@@ -119,6 +121,20 @@ export default function SchedaView({ prompt, promptNote }: Props) {
   }
 
   const sc = scheda;
+  // Porta la descrizione dell'idea nel questionario tecnico, senza riscriverla.
+  const goToProject = () => {
+    try {
+      const mod = window.localStorage.getItem(moduleDraftKey("idea"));
+      const moduleAnswers = mod ? (JSON.parse(mod) as { answers?: unknown }).answers : null;
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      const draft = raw ? (JSON.parse(raw) as { answers?: unknown; idx?: number }) : {};
+      const merged = ideaToQuestionnaire(moduleAnswers, draft.answers);
+      if (Object.keys(merged).length) window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ answers: merged, idx: typeof draft.idx === "number" ? draft.idx : 0 }));
+    } catch {
+      /* senza memoria nel browser si prosegue con il questionario vuoto */
+    }
+    window.location.href = "/questionario";
+  };
   return (
     <div className="md-wrap md-sheet">
       <div className="md-card">
@@ -129,6 +145,9 @@ export default function SchedaView({ prompt, promptNote }: Props) {
           <a className="md-btn" href="/percorso/idea">
             {l({ it: "Torna alle domande", en: "Back to the questions" })}
           </a>
+          <button type="button" className={sc.preview ? "md-btn md-btn-fill" : "md-btn"} onClick={goToProject}>
+            {l({ it: "Passa al progetto", en: "Move on to the project" })}
+          </button>
         </div>
       </div>
 
