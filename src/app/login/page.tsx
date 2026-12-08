@@ -1,9 +1,18 @@
 import AuthForm from "@/components/auth/AuthForm";
-import { safeNext } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUser, safeNext } from "@/lib/auth";
+import { hasVerifiedDevice, requiresCode, sessionFromRecentPassword } from "@/lib/verify-server";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const sp = await searchParams;
   const next = safeNext(sp.next);
+  // Già dentro: si va avanti. Password giusta ma codice non ancora inserito: si riprende dal codice.
+  const user = await getUser();
+  let pendingEmail: string | undefined;
+  if (user) {
+    if (!requiresCode(user.app_metadata) || (await hasVerifiedDevice(user.id))) redirect(next);
+    if (user.email && (await sessionFromRecentPassword())) pendingEmail = user.email;
+  }
   return (
     <main className="signup-page">
       <div className="signup-frame">
@@ -30,9 +39,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
           <div className="signup-form-wrap">
             <h2 id="login-title">Accedi al tuo account</h2>
-            <p className="signup-intro">Ti mandiamo un codice via email. Niente password da ricordare.</p>
+            <p className="signup-intro">Inserisci email e password. Poi ti mandiamo un codice di verifica via email.</p>
 
-            <AuthForm mode="login" next={next} failed={!!sp.error} />
+            <AuthForm mode="login" next={next} failed={!!sp.error} pendingEmail={pendingEmail} />
           </div>
         </section>
       </div>

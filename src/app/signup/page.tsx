@@ -30,7 +30,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
 
           <div className="signup-form-wrap">
             <h2 id="signup-title">Crea il tuo account</h2>
-            <p className="signup-intro">Ti mandiamo un codice via email. Niente password da ricordare.</p>
+            <p className="signup-intro">Compila i dati, poi ti mandiamo un codice di verifica via email.</p>
 
             <AuthForm mode="signup" next={next} failed={!!sp.error} />
           </div>

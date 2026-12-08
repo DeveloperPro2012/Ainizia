@@ -2,8 +2,18 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import {
+  cancelLoginAction,
+  loginAction,
+  resendLoginCodeAction,
+  resendSignupCodeAction,
+  signupAction,
+  verifyLoginCodeAction,
+  verifySignupAction,
+} from "@/app/actions/auth-flow";
+import { PASSWORD_MIN } from "@/lib/signup-validate";
 
-type Props = { mode: "login" | "signup"; next: string; failed?: boolean };
+type Props = { mode: "login" | "signup"; next: string; failed?: boolean; pendingEmail?: string };
 
 const GOOGLE = (
   <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden>
@@ -14,61 +24,79 @@ const GOOGLE = (
   </svg>
 );
 
-export default function AuthForm({ mode, next, failed }: Props) {
-  const [step, setStep] = useState<"email" | "code">("email");
-  const [email, setEmail] = useState("");
+export default function AuthForm({ mode, next, failed, pendingEmail }: Props) {
+  const [step, setStep] = useState<"form" | "code">(pendingEmail ? "code" : "form");
+  const [email, setEmail] = useState(pendingEmail ?? "");
+  const [password, setPassword] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [country, setCountry] = useState("Italia");
+  const [company, setCompany] = useState("");
+  const [source, setSource] = useState("");
+  const [marketing, setMarketing] = useState(false);
   const [code, setCode] = useState("");
   const [terms, setTerms] = useState(false);
   const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(failed ? "Accesso con Google non riuscito. Riprova." : "");
-  const [info, setInfo] = useState("");
+  const [error, setError] = useState(failed ? "Accesso non riuscito. Riprova." : "");
+  const [info, setInfo] = useState(pendingEmail ? `Inserisci il codice che ti abbiamo scritto a ${pendingEmail}.` : "");
 
-  async function sendCode(e?: React.FormEvent) {
-    e?.preventDefault();
+  const finish = () => window.location.assign(next);
+
+  async function submitForm(e: React.FormEvent) {
+    e.preventDefault();
     setError("");
     setInfo("");
-    if (mode === "signup" && !adult) {
-      setError("Il servizio è riservato a chi ha almeno 18 anni.");
-      return;
-    }
-    if (mode === "signup" && !terms) {
-      setError("Per creare l'account devi accettare i Termini e l'informativa privacy.");
-      return;
-    }
+    if (mode === "signup" && !adult) return setError("Il servizio è riservato a chi ha almeno 18 anni.");
+    if (mode === "signup" && !terms) return setError("Per creare l'account devi accettare i Termini e l'informativa privacy.");
     setBusy(true);
-    const { error: err } = await createClient().auth.signInWithOtp({
-      email: email.trim(),
-      options: { shouldCreateUser: true },
-    });
-    setBusy(false);
-    if (err) {
-      setError(
-        err.status === 429
-          ? "Hai chiesto troppi codici. Aspetta qualche minuto e riprova."
-          : "Non riesco a inviare il codice. Controlla l'email e riprova.",
-      );
-      return;
+    try {
+      const res =
+        mode === "login"
+          ? await loginAction(email, password)
+          : await signupAction({ email, password, firstName, lastName, country, company, source, marketing, adult, terms });
+      if (!res.ok) return setError(res.error);
+      setPassword("");
+      if (res.next === "done") return finish();
+      setInfo(`Ti abbiamo scritto a ${res.email ?? email.trim()}. Inserisci il codice che trovi nell'email.`);
+      setStep("code");
+    } catch {
+      setError("Il server non risponde. Controlla la connessione e riprova.");
+    } finally {
+      setBusy(false);
     }
-    setStep("code");
-    setInfo(`Ti abbiamo scritto a ${email.trim()}. Inserisci il codice che trovi nell'email.`);
   }
 
-  async function verify(e: React.FormEvent) {
+  async function submitCode(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setBusy(true);
-    const { error: err } = await createClient().auth.verifyOtp({
-      email: email.trim(),
-      token: code.trim(),
-      type: "email",
-    });
-    if (err) {
+    try {
+      const res = mode === "login" ? await verifyLoginCodeAction(code) : await verifySignupAction(email, code);
+      if (!res.ok) return setError(res.error);
+      finish();
+    } catch {
+      setError("Il server non risponde. Controlla la connessione e riprova.");
+    } finally {
       setBusy(false);
-      setError("Codice non valido o scaduto. Controlla le cifre o chiedine uno nuovo.");
-      return;
     }
-    window.location.assign(next);
+  }
+
+  async function resend() {
+    setError("");
+    setBusy(true);
+    const res = mode === "login" ? await resendLoginCodeAction() : await resendSignupCodeAction(email);
+    setBusy(false);
+    if (!res.ok) return setError(res.error ?? "Non riesco a inviare il codice. Riprova.");
+    setInfo("Nuovo codice inviato. Controlla anche la cartella dello spam.");
+  }
+
+  async function back() {
+    if (mode === "login") await cancelLoginAction();
+    setStep("form");
+    setCode("");
+    setError("");
+    setInfo("");
   }
 
   async function google() {
@@ -84,32 +112,72 @@ export default function AuthForm({ mode, next, failed }: Props) {
     if (err) setError("Accesso con Google non disponibile al momento.");
   }
 
+  const signup = mode === "signup";
+
   return (
     <>
-      <div className="signup-social" style={{ gridTemplateColumns: "1fr" }}>
-        <button type="button" className="signup-social-btn" onClick={google}>
-          {GOOGLE}
-          Continua con Google
-        </button>
-      </div>
-      <p className="signup-or"><span>oppure con email</span></p>
+      {step === "form" && (
+        <>
+          <div className="signup-social" style={{ gridTemplateColumns: "1fr" }}>
+            <button type="button" className="signup-social-btn" onClick={google}>
+              {GOOGLE}
+              Continua con Google
+            </button>
+            <button type="button" className="signup-social-btn" disabled title="Disponibile più avanti">
+              Continua con Apple (in arrivo)
+            </button>
+          </div>
+          <p className="signup-or"><span>oppure con email e password</span></p>
+        </>
+      )}
 
-      {step === "email" ? (
-        <form className="signup-form" onSubmit={sendCode}>
+      {step === "form" ? (
+        <form className="signup-form" onSubmit={submitForm}>
+          {signup && (
+            <div className="signup-form-row">
+              <label>
+                Nome
+                <input type="text" name="firstName" required autoComplete="given-name" maxLength={60} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+              </label>
+              <label>
+                Cognome
+                <input type="text" name="lastName" required autoComplete="family-name" maxLength={60} value={lastName} onChange={(e) => setLastName(e.target.value)} />
+              </label>
+            </div>
+          )}
           <label>
             Email
+            <input type="email" name="email" required autoComplete="email" placeholder="Inserisci la tua email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <label>
+            Password
             <input
-              type="email"
-              name="email"
+              type="password"
+              name="password"
               required
-              autoComplete="email"
-              placeholder="Inserisci la tua email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              autoComplete={signup ? "new-password" : "current-password"}
+              minLength={signup ? PASSWORD_MIN : undefined}
+              maxLength={72}
+              placeholder={signup ? `Almeno ${PASSWORD_MIN} caratteri` : "La tua password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
             />
           </label>
-          {mode === "signup" && (
+          {!signup && <a href="/password-dimenticata" className="login-forgot">Password dimenticata?</a>}
+          {signup && (
             <>
+              <label>
+                Paese
+                <input type="text" name="country" required autoComplete="country-name" maxLength={60} value={country} onChange={(e) => setCountry(e.target.value)} />
+              </label>
+              <label>
+                Azienda (facoltativo)
+                <input type="text" name="company" autoComplete="organization" maxLength={100} value={company} onChange={(e) => setCompany(e.target.value)} />
+              </label>
+              <label>
+                Come ci hai conosciuto (facoltativo)
+                <input type="text" name="source" maxLength={60} placeholder="Un amico, un social, una ricerca..." value={source} onChange={(e) => setSource(e.target.value)} />
+              </label>
               <label className="signup-check">
                 <input type="checkbox" name="adult" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
                 <span>Dichiaro di avere almeno 18 anni.</span>
@@ -120,36 +188,23 @@ export default function AuthForm({ mode, next, failed }: Props) {
                   Accetto i <a href="/termini" className="login-forgot">Termini di servizio</a> e l&apos;<a href="/privacy" className="login-forgot">informativa privacy</a>.
                 </span>
               </label>
+              <label className="signup-check">
+                <input type="checkbox" name="marketing" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
+                <span>Voglio ricevere novità e consigli da Ainizia (facoltativo).</span>
+              </label>
             </>
           )}
           {error && <p className="auth-msg auth-err" role="alert">{error}</p>}
           <button type="submit" className="signup-submit" disabled={busy}>
-            {busy ? "Invio in corso" : "Inviami il codice"}
+            {busy ? "Un momento" : signup ? "Crea account e invia il codice" : "Continua"}
           </button>
-          <button
-            type="button"
-            className="login-forgot auth-linkbtn"
-            onClick={() => {
-              if (!email.trim()) {
-                setError("Scrivi prima la tua email.");
-                return;
-              }
-              setError("");
-              setInfo("Inserisci il codice che hai già ricevuto.");
-              setStep("code");
-            }}
-          >
-            Ho già un codice
-          </button>
-          {mode === "login" && (
-            <a href="/privacy" className="login-forgot">Informativa privacy</a>
-          )}
+          {!signup && <a href="/privacy" className="login-forgot">Informativa privacy</a>}
         </form>
       ) : (
-        <form className="signup-form" onSubmit={verify}>
+        <form className="signup-form" onSubmit={submitCode}>
           {info && <p className="auth-msg" role="status">{info}</p>}
           <label>
-            Codice
+            Codice di verifica
             <input
               type="text"
               name="code"
@@ -166,15 +221,11 @@ export default function AuthForm({ mode, next, failed }: Props) {
           </label>
           {error && <p className="auth-msg auth-err" role="alert">{error}</p>}
           <button type="submit" className="signup-submit" disabled={busy || code.length < 6}>
-            {busy ? "Controllo" : mode === "signup" ? "Crea account" : "Accedi"}
+            {busy ? "Controllo" : signup ? "Conferma e crea account" : "Accedi"}
           </button>
           <div className="auth-links">
-            <button type="button" className="login-forgot auth-linkbtn" onClick={() => sendCode()} disabled={busy}>
-              Invia un nuovo codice
-            </button>
-            <button type="button" className="login-forgot auth-linkbtn" onClick={() => { setStep("email"); setCode(""); setError(""); }}>
-              Cambia email
-            </button>
+            <button type="button" className="login-forgot auth-linkbtn" onClick={resend} disabled={busy}>Invia un nuovo codice</button>
+            <button type="button" className="login-forgot auth-linkbtn" onClick={back}>Indietro</button>
           </div>
         </form>
       )}

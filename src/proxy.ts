@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { consentRequiredFor, hasConsent } from "@/lib/consent";
+import { VERIFY_COOKIE, checkVerify, requiresCode, verifyGateActive } from "@/lib/verify";
 
 // Tiene aggiornata la sessione di accesso a ogni richiesta.
 export async function proxy(request: NextRequest) {
@@ -23,6 +24,21 @@ export async function proxy(request: NextRequest) {
   // Chi e' collegato ma non ha ancora confermato maggiore età, Termini e privacy passa dalla
   // schermata di consenso (vale anche per l'accesso con Google).
   const { pathname, search } = request.nextUrl;
+  // Chi è entrato con email e password deve aver confermato il codice su questo dispositivo
+  // (cookie firmato, 30 giorni). Senza, si riparte dall'accesso. Vale per ogni metodo, anche le azioni.
+  const secret = process.env.AUTH_COOKIE_SECRET;
+  if (
+    data.user &&
+    consentRequiredFor(pathname, "GET") &&
+    requiresCode(data.user.app_metadata) &&
+    verifyGateActive(secret, process.env.NODE_ENV) &&
+    !(await checkVerify(request.cookies.get(VERIFY_COOKIE)?.value, data.user.id, secret))
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/reverify";
+    url.search = `?next=${encodeURIComponent(pathname + search)}`;
+    return NextResponse.redirect(url);
+  }
   if (data.user && consentRequiredFor(pathname, request.method) && !hasConsent(data.user.app_metadata)) {
     const url = request.nextUrl.clone();
     url.pathname = "/consenso";
