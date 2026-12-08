@@ -26,6 +26,20 @@ export async function latestProjectId(): Promise<string | null> {
   }
 }
 
+// Il progetto per i moduli: l'ultimo modificato; se non ce n'e' nessuno, ne nasce uno "solo idea".
+// Il questionario tecnico lo trasforma poi in un progetto vero (vedi saveProjectAction).
+export async function ensureProjectId(): Promise<string | null> {
+  const existing = await latestProjectId();
+  if (existing) return existing;
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.from("projects").insert({ name: "La mia idea", product_type: "idea", answers: {} }).select("id").single();
+    return error ? null : (data?.id ?? null);
+  } catch {
+    return null;
+  }
+}
+
 export async function readModule(projectId: string, key: string): Promise<{ outcome: DbOutcome; answers: unknown }> {
   try {
     const supabase = await createClient();

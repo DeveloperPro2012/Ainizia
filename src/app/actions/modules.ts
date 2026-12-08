@@ -5,7 +5,7 @@ import { currentPlan } from "@/lib/plan";
 import { getProgress } from "@/lib/modules/engine";
 import { openSectionIds } from "@/lib/modules/gating";
 import { IDEA_360 } from "@/lib/modules/idea-360";
-import { latestProjectId, modulesDbEnabled, readModule, writeModule } from "@/lib/modules-db";
+import { ensureProjectId, latestProjectId, modulesDbEnabled, readModule, writeModule } from "@/lib/modules-db";
 import type { Answers } from "@/lib/modules/types";
 import { buildScheda } from "@/lib/modules/scheda";
 import type { Scheda } from "@/lib/modules/scheda";
@@ -41,7 +41,7 @@ export async function saveModuleAction(raw: unknown): Promise<ModuleSaveResult> 
   const open = openSectionIds(IDEA_360, plan);
   const answers = sanitizeAnswers(IDEA_360, raw, open);
   if (answersTooBig(answers)) return { ok: false, code: "too_big" };
-  const projectId = await latestProjectId();
+  const projectId = await ensureProjectId();
   if (!projectId) return { ok: false, code: "no_project" };
   const outcome = await writeModule(projectId, IDEA_360.id, answers, getProgress(IDEA_360, answers, open).percent);
   return outcome === "ok" ? { ok: true } : { ok: false, code: outcome };

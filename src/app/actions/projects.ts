@@ -55,6 +55,27 @@ export async function saveProjectAction(raw: unknown): Promise<{ ok: true; id: s
   const p = await prepare(raw);
   if ("fail" in p) return p.fail!;
   const supabase = await createClient();
+  // Chi ha gia' un progetto "solo idea" non ne crea un altro (il Free ne ha uno solo): quello
+  // diventa il progetto vero, con il tipo e il primo report.
+  const { data: idea } = await supabase
+    .from("projects")
+    .select("id")
+    .eq("product_type", "idea")
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (idea?.id) {
+    const { error: upErr } = await supabase.rpc("add_report_version", {
+      p_project: idea.id,
+      p_type: p.dbType,
+      p_answers: p.answers,
+      p_markdown: p.storedMarkdown,
+    });
+    if (upErr) return limitFail(upErr) ?? GENERIC;
+    await supabase.from("projects").update({ name: defaultName(p.type) }).eq("id", idea.id);
+    revalidatePath("/progetti");
+    return { ok: true, id: idea.id as string };
+  }
   const { data: id, error } = await supabase.rpc("create_project_with_report", {
     p_name: defaultName(p.type),
     p_type: p.dbType,

@@ -2,6 +2,7 @@ import { TYPE_LABELS } from "@/lib/questions";
 import { DB_TO_TYPE } from "@/lib/validate";
 
 export function typeName(dbType: string) {
+  if (dbType === "idea") return "Idea";
   return TYPE_LABELS[DB_TO_TYPE[dbType] ?? dbType] ?? dbType;
 }
 
