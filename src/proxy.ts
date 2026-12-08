@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { consentRequiredFor, hasConsent } from "@/lib/consent";
 
 // Tiene aggiornata la sessione di accesso a ogni richiesta.
 export async function proxy(request: NextRequest) {
@@ -18,7 +19,18 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
-  await supabase.auth.getUser();
+  const { data } = await supabase.auth.getUser();
+  // Chi e' collegato ma non ha ancora confermato maggiore età, Termini e privacy passa dalla
+  // schermata di consenso (vale anche per l'accesso con Google).
+  const { pathname, search } = request.nextUrl;
+  if (data.user && consentRequiredFor(pathname, request.method) && !hasConsent(data.user.app_metadata)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/consenso";
+    url.search = `?next=${encodeURIComponent(pathname + search)}`;
+    const redirect = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  }
   return response;
 }
 

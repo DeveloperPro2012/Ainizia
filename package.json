@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 4000",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"src/lib/modules/**/*.test.ts\""
+    "test": "node --test \"src/lib/**/*.test.ts\""
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

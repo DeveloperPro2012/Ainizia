@@ -19,6 +19,7 @@ export default function AuthForm({ mode, next, failed }: Props) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [terms, setTerms] = useState(false);
+  const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(failed ? "Accesso con Google non riuscito. Riprova." : "");
   const [info, setInfo] = useState("");
@@ -27,8 +28,12 @@ export default function AuthForm({ mode, next, failed }: Props) {
     e?.preventDefault();
     setError("");
     setInfo("");
+    if (mode === "signup" && !adult) {
+      setError("Il servizio è riservato a chi ha almeno 18 anni.");
+      return;
+    }
     if (mode === "signup" && !terms) {
-      setError("Per creare l'account devi accettare l'informativa privacy.");
+      setError("Per creare l'account devi accettare i Termini e l'informativa privacy.");
       return;
     }
     setBusy(true);
@@ -68,6 +73,10 @@ export default function AuthForm({ mode, next, failed }: Props) {
 
   async function google() {
     setError("");
+    if (mode === "signup" && (!adult || !terms)) {
+      setError("Per continuare con Google conferma di avere almeno 18 anni e accetta Termini e informativa privacy.");
+      return;
+    }
     const { error: err } = await createClient().auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
@@ -100,12 +109,18 @@ export default function AuthForm({ mode, next, failed }: Props) {
             />
           </label>
           {mode === "signup" && (
-            <label className="signup-check">
-              <input type="checkbox" name="terms" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-              <span>
-                Accetto l&apos;<a href="/privacy" className="login-forgot">informativa privacy</a>.
-              </span>
-            </label>
+            <>
+              <label className="signup-check">
+                <input type="checkbox" name="adult" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+                <span>Dichiaro di avere almeno 18 anni.</span>
+              </label>
+              <label className="signup-check">
+                <input type="checkbox" name="terms" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+                <span>
+                  Accetto i <a href="/termini" className="login-forgot">Termini di servizio</a> e l&apos;<a href="/privacy" className="login-forgot">informativa privacy</a>.
+                </span>
+              </label>
+            </>
           )}
           {error && <p className="auth-msg auth-err" role="alert">{error}</p>}
           <button type="submit" className="signup-submit" disabled={busy}>
