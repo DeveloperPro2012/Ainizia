@@ -10,7 +10,8 @@ import { useL, useSite } from "./ui";
 const DASHBOARD_ROUTES = ["/percorso", "/progetti", "/abbonamento", "/impostazioni", "/salva"];
 
 const NAV = [
-  { href: "/percorso", it: "Il mio percorso", en: "My path", icon: <><path d="M5 18h5a4 4 0 004-4V7h5" /><circle cx="5" cy="18" r="2" /><circle cx="19" cy="6" r="2" /></> },
+  { href: "/percorso", it: "Home", en: "Home", icon: <><path d="M5 18h5a4 4 0 004-4V7h5" /><circle cx="5" cy="18" r="2" /><circle cx="19" cy="6" r="2" /></> },
+  { href: "/chat", it: "Agente", en: "Agent", icon: <><path d="M4 5h16v11H9l-5 4z" /></> },
   { href: "/progetti", it: "Progetti", en: "Projects", icon: <><path d="M4 7h6l2 2h8v9H4z" /><path d="M4 7V5h6l2 2" /></> },
 ];
 

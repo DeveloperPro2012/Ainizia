@@ -1,12 +1,11 @@
 "use client";
 
-import type { ModuleDef, Plan } from "@/lib/modules/types";
-import { STAGES } from "@/lib/modules/path";
+import type { Plan } from "@/lib/modules/types";
+import { CHAT_LIMITS } from "@/lib/chat/limits";
 import { useL, useSite } from "@/components/site/ui";
 import type { DashboardData } from "@/lib/dashboard";
 import { useState } from "react";
 import Onboarding from "./Onboarding";
-import { usePathProgress } from "./usePath";
 
 function Icon({ children }: { children: React.ReactNode }) {
   return <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{children}</svg>;
@@ -23,17 +22,10 @@ const TYPE_LABEL: Record<string, { it: string; en: string }> = {
 };
 const WEEKDAYS = { it: ["L", "M", "M", "G", "V", "S", "D"], en: ["M", "T", "W", "T", "F", "S", "S"] };
 
-export default function PathView({ def, plan, data }: { def: ModuleDef; plan: Plan; data: DashboardData }) {
+export default function PathView({ plan, data }: { plan: Plan; data: DashboardData }) {
   const l = useL();
   const { lang } = useSite();
   const [guide, setGuide] = useState(0);
-  const progress = usePathProgress(def);
-  const idea = progress?.idea ?? 0;
-  const product = progress?.product ?? 0;
-  const completeStages = [idea, product].filter((value) => value >= 100).length;
-  const activeStage = idea > 0 && idea < 100 ? STAGES[0] : product > 0 && product < 100 ? STAGES[5] : STAGES[0];
-  const activeProgress = activeStage.id === "idea" ? idea : product;
-  const activeTasks = STAGES.filter((stage) => stage.status === "active");
   const usage = data.usage;
   const week = data.week;
   const maxDay = Math.max(1, ...week.flatMap((d) => [d.reports, d.projects]));
@@ -57,17 +49,11 @@ export default function PathView({ def, plan, data }: { def: ModuleDef; plan: Pl
       </header>
 
       <div className="md-widget-grid">
-        <section className="md-widget md-widget-project">
-          <div className="md-widget-top"><span>{l({ it: "Progetto in corso", en: "Project in progress" })}</span><Icon><path d="M5 18h5a4 4 0 004-4V7h5" /><circle cx="5" cy="18" r="2" /><circle cx="19" cy="6" r="2" /></Icon></div>
-          <div className="md-project-body"><div><strong>{l(activeStage.title)}</strong><p>{l(activeStage.desc)}</p>{last && <p className="md-project-name">{l({ it: "Ultimo progetto", en: "Latest project" })}: {last.name}</p>}</div><div className="md-progress-orbit" style={{ "--progress": `${activeProgress * 2.64}px` } as React.CSSProperties}><span>{activeProgress}%</span></div></div>
-          <div className="md-widget-progress"><span>{l({ it: "Avanzamento", en: "Progress" })}</span><i><b style={{ width: `${activeProgress}%` }} /></i></div>
-          <a className="md-dash-action md-dash-action-fill" href={activeStage.href}>{activeProgress > 0 ? l({ it: "Continua", en: "Continue" }) : l({ it: "Inizia", en: "Start" })}</a>
-        </section>
-
-        <section className="md-widget md-widget-stat">
-          <div className="md-widget-top"><span>{l({ it: "Tappe concluse", en: "Completed stages" })}</span><Icon><path d="M5 12.5l4.5 4.5L19 7.5" /></Icon></div>
-          <strong>{completeStages}<small> / 7</small></strong>
-          <p>{l({ it: "Il percorso si costruisce passo dopo passo.", en: "Build your path one step at a time." })}</p>
+        <section className="md-widget md-widget-project md-widget-agent">
+          <div className="md-widget-top"><span>{l({ it: "Il tuo agente", en: "Your agent" })}</span><Icon><path d="M4 5h16v11H9l-5 4z" /></Icon></div>
+          <div className="md-project-body"><div><strong>{l({ it: "Costruisci il progetto a parole", en: "Build the project in conversation" })}</strong><p>{l({ it: "Rispondi a poche domande iniziali, poi lavori con l'agente: sa già cosa vuoi costruire e ti fa le domande giuste.", en: "Answer a few initial questions, then work with the agent: it already knows what you want to build and asks the right questions." })}</p>{last && <p className="md-project-name">{l({ it: "Ultimo progetto", en: "Latest project" })}: {last.name}</p>}</div></div>
+          <div className="md-widget-progress"><span>{l({ it: "Messaggi al mese", en: "Messages per month" })}</span><b>{CHAT_LIMITS[plan]}</b></div>
+          <a className="md-dash-action md-dash-action-fill" href="/chat">{l({ it: "Apri l'agente", en: "Open the agent" })}</a>
         </section>
 
         <section className="md-widget md-widget-activity">
@@ -82,16 +68,6 @@ export default function PathView({ def, plan, data }: { def: ModuleDef; plan: Pl
           </div>
           <div className="md-chart-days" aria-hidden>{week.map((d, i) => <span key={d.key}>{WEEKDAYS[lang][i]}</span>)}</div>
           <div className="md-chart-key"><span><i className="mint" />{l({ it: "Report", en: "Reports" })}</span><span><i className="violet" />{l({ it: "Progetti creati", en: "Projects created" })}</span>{weekActivity === 0 && <span>{l({ it: "Nessuna attività questa settimana", en: "No activity this week" })}</span>}</div>
-        </section>
-
-        <section className="md-widget md-widget-tasks">
-          <div className="md-widget-top"><h2>{l({ it: "Da fare adesso", en: "To do now" })}</h2><Icon><path d="M5 12.5l4.5 4.5L19 7.5" /></Icon></div>
-          <ul>
-            {activeTasks.map((stage) => {
-              const value = stage.id === "idea" ? idea : product;
-              return <li key={stage.id}><span className="md-task-mark" /><div><strong>{l(stage.title)}</strong><small>{value > 0 ? `${value}% ${l({ it: "completato", en: "complete" })}` : l({ it: "Pronto per iniziare", en: "Ready to start" })}</small></div><a href={stage.href}>{l({ it: "Apri", en: "Open" })}</a></li>;
-            })}
-          </ul>
         </section>
 
         <section className="md-widget md-widget-calendar">
@@ -132,16 +108,6 @@ export default function PathView({ def, plan, data }: { def: ModuleDef; plan: Pl
           )}
         </section>
 
-        <section className="md-widget md-widget-stages">
-          <div className="md-widget-top"><h2>{l({ it: "Le tue tappe", en: "Your stages" })}</h2><span>{l({ it: "7 tappe", en: "7 stages" })}</span></div>
-          <ol className="md-stage-grid">
-            {STAGES.map((stage) => {
-              const soon = stage.status === "soon";
-              const value = stage.id === "idea" ? idea : stage.id === "product" ? product : 0;
-              return <li key={stage.id} className={`${soon ? "soon" : ""} ${stage.id === activeStage.id ? "current" : ""}`}><span className="md-stage-number">{stage.n}</span><strong>{l(stage.title)}</strong>{!soon && <span className="md-stage-pct">{value}%</span>}{soon ? <span className="md-stage-soon">{l({ it: "In arrivo", en: "Coming soon" })}</span> : <a href={stage.href}>{value > 0 ? l({ it: "Apri", en: "Open" }) : l({ it: "Inizia", en: "Start" })}</a>}</li>;
-            })}
-          </ol>
-        </section>
       </div>
     </div>
   );

@@ -1,0 +1,84 @@
+/* Chat con l'agente. Colori piatti, niente sfumature. */
+.ch-page { display: grid; gap: 16px; padding: 32px 0 48px; align-content: start; width: min(1180px, calc(100% - 48px)); margin: 0 auto; color: var(--lp-ink); }
+.ch-muted { color: var(--lp-soft); margin: 0; font-size: 14px; }
+.ch-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.ch-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.ch-head h1 { margin: 0; font-size: 28px; color: var(--lp-bright); }
+.ch-head p { margin: 4px 0 0; color: var(--lp-soft); font-size: 14px; }
+.ch-head-actions { display: flex; align-items: center; gap: 12px; }
+
+.ch-counter { display: grid; text-align: right; font-size: 14px; color: var(--lp-bright); }
+.ch-counter small { color: var(--lp-soft); font-size: 12px; }
+.ch-counter.low { color: var(--lp-orange); }
+
+.ch-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--lp-line); background: transparent; color: var(--lp-bright); font: inherit; font-size: 14px; font-weight: 500; border-radius: 8px; text-decoration: none; cursor: pointer; }
+.ch-btn:hover { border-color: var(--lp-soft); }
+.ch-btn:focus-visible, .ch-chips button:focus-visible, .ch-composer textarea:focus-visible, .ch-sheet-close:focus-visible { outline: 2px solid var(--lp-orange); outline-offset: 2px; }
+.ch-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.ch-btn-fill { background: var(--lp-orange); border-color: var(--lp-orange); color: #151414; }
+.ch-btn-fill:hover { border-color: var(--lp-orange); filter: brightness(1.05); }
+
+.ch-demo { margin: 0; padding: 10px 14px; border: 1px solid var(--lp-line); border-radius: 8px; font-size: 13px; color: var(--lp-soft); background: rgba(240, 227, 222, 0.04); }
+
+.ch-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+
+.ch-chat { display: grid; gap: 12px; border: 1px solid var(--lp-line); border-radius: 12px; padding: 16px; min-height: 480px; grid-template-rows: 1fr auto auto auto; }
+.ch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; align-content: start; max-height: 56vh; overflow-y: auto; }
+.ch-msg { display: grid; gap: 4px; max-width: 78%; }
+.ch-msg p { margin: 0; padding: 12px 14px; border-radius: 12px; line-height: 1.5; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ch-who { font-size: 12px; color: var(--lp-soft); }
+.ch-msg.agent p { background: rgba(240, 227, 222, 0.07); color: var(--lp-ink); }
+.ch-msg.user { justify-self: end; }
+.ch-msg.user .ch-who { text-align: right; }
+.ch-msg.user p { background: var(--lp-orange); color: #151414; }
+
+.ch-dots { display: inline-flex; gap: 5px; align-items: center; }
+.ch-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--lp-soft); animation: ch-pulse 1s infinite ease-in-out; }
+.ch-dots i:nth-child(2) { animation-delay: 0.15s; }
+.ch-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes ch-pulse { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ch-dots i { animation: none; opacity: 0.6; } }
+
+.ch-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ch-chips button { min-height: 36px; padding: 0 14px; border: 1px solid var(--lp-orange); background: transparent; color: var(--lp-orange); font: inherit; font-size: 14px; border-radius: 999px; cursor: pointer; }
+.ch-chips button:hover { background: var(--lp-orange); color: #151414; }
+
+.ch-composer { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.ch-composer textarea { resize: vertical; min-height: 56px; max-height: 200px; padding: 12px 14px; border: 1px solid var(--lp-line); border-radius: 10px; background: transparent; color: var(--lp-bright); font: inherit; font-size: 15px; line-height: 1.45; }
+.ch-composer textarea::placeholder { color: var(--lp-soft); }
+.ch-error { margin: 0; color: var(--lp-orange); font-size: 14px; }
+
+.ch-limit { display: grid; gap: 8px; justify-items: start; padding: 16px; border: 1px solid var(--lp-orange); border-radius: 10px; }
+.ch-limit strong { color: var(--lp-bright); }
+.ch-limit p { margin: 0; color: var(--lp-soft); font-size: 14px; }
+
+.ch-sheet { display: grid; gap: 12px; border: 1px solid var(--lp-line); border-radius: 12px; padding: 16px; align-content: start; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.ch-sheet-top { display: flex; justify-content: space-between; align-items: center; }
+.ch-sheet h2 { margin: 0; font-size: 16px; color: var(--lp-bright); }
+.ch-sheet-close { display: none; width: 36px; height: 36px; border: 1px solid var(--lp-line); background: transparent; color: var(--lp-bright); font-size: 20px; border-radius: 8px; cursor: pointer; }
+.ch-sheet dl { margin: 0; display: grid; gap: 10px; }
+.ch-sheet dl div { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--lp-line); }
+.ch-sheet dt { font-size: 12px; color: var(--lp-soft); }
+.ch-sheet dd { margin: 0; font-size: 14px; color: var(--lp-bright); overflow-wrap: anywhere; }
+.ch-sheet dl div.new dt { color: var(--lp-orange); }
+.ch-sheet-foot { display: grid; gap: 8px; font-size: 13px; color: var(--lp-soft); }
+
+.ch-sheet-toggle { display: none; }
+
+.ch-empty { max-width: 560px; gap: 14px; padding-top: 72px; }
+.ch-empty h1 { margin: 0; font-size: 28px; color: var(--lp-bright); }
+.ch-empty p { margin: 0; color: var(--lp-soft); line-height: 1.55; }
+.ch-empty .ch-btn { justify-self: start; }
+
+@media (max-width: 900px) {
+  .ch-page { width: calc(100% - 32px); padding-top: 20px; }
+  .ch-grid { grid-template-columns: 1fr; }
+  .ch-msg { max-width: 92%; }
+  .ch-list { max-height: 50vh; }
+  .ch-sheet-toggle { display: inline-flex; }
+  .ch-sheet { display: none; position: fixed; inset: 0; z-index: 60; max-height: none; border-radius: 0; background: var(--lp-bg); padding: 20px; }
+  .ch-sheet.open { display: grid; }
+  .ch-sheet-close { display: inline-flex; align-items: center; justify-content: center; }
+  .ch-composer { grid-template-columns: 1fr; }
+}

@@ -15,17 +15,17 @@ const STEPS = [
     },
   },
   {
-    title: { it: "Il percorso", en: "The path" },
+    title: { it: "Le domande iniziali", en: "The initial questions" },
     text: {
-      it: "Il percorso ha sette tappe. Oggi sono attive due: Idea a 360° (descrivere e controllare l'idea) e Prodotto (il questionario tecnico che produce il report e i prompt per un Agent AI). Le altre arrivano dopo.",
-      en: "The path has seven stages. Two are active today: Idea 360° (describe and check the idea) and Product (the technical questionnaire that produces the report and the prompts for an AI Agent). The others come later.",
+      it: "All'inizio rispondi a poche domande sul tuo progetto: che tipo di prodotto è, se servono accessi, pagamenti e così via. Servono all'agente per partire già informato.",
+      en: "At the start you answer a few questions about your project: what kind of product it is, whether it needs sign-in, payments and so on. They let the agent start already informed.",
     },
   },
   {
-    title: { it: "Da dove cominciare", en: "Where to start" },
+    title: { it: "Il tuo agente", en: "Your agent" },
     text: {
-      it: "Si parte dalla tappa Idea. Ogni domanda ha un «?» che spiega cosa chiede, «Non lo so» è sempre una risposta valida e si può saltare ciò che non serve. Le risposte restano salvate e si riprende quando si vuole.",
-      en: "Start with the Idea stage. Every question has a “?” that explains what it asks, “I don't know” is always a valid answer and anything can be skipped. Answers are kept and you can resume any time.",
+      it: "Il progetto lo costruisci in chat con l'agente. Ti fa una domanda alla volta e la scheda del progetto si riempie mentre parli. Il piano Free ha 20 messaggi al mese, il Pro molti di più. «Non lo so» è sempre una risposta valida.",
+      en: "You build the project in chat with the agent. It asks one question at a time and the project sheet fills in as you talk. The Free plan has 20 messages a month, Pro has many more. “I don't know” is always a valid answer.",
     },
   },
 ];

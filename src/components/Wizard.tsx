@@ -315,6 +315,18 @@ export default function Wizard({ questions, logos, projectId, initialAnswers }: 
       setError("Mancano delle risposte. Torna indietro e completa le domande.");
       return;
     }
+    // Nuovo progetto: il questionario non genera più il report. Le risposte restano nella bozza e
+    // passano all'agente, che costruisce il progetto insieme all'utente.
+    if (!projectId) {
+      try {
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ answers: clean, idx }));
+      } catch {
+        /* se la memoria è piena l'agente chiederà di rifare le domande */
+      }
+      setBusy(true);
+      window.location.assign("/chat");
+      return;
+    }
     setBusy(true);
     try {
       const res = projectId ? await saveVersionAction(projectId, clean) : await generateReportAction(clean);
@@ -693,7 +705,7 @@ export default function Wizard({ questions, logos, projectId, initialAnswers }: 
 
             {error && <p className="err">{error}</p>}
             <button type="button" className="btn btn-primary" disabled={!answered || busy || finishing} onClick={next}>
-              {isLast ? (busy ? "Genero il report" : "Genera report") : "Continua"}
+              {isLast ? (projectId ? (busy ? "Genero il report" : "Genera report") : busy ? "Apro la chat" : "Parla con l'agente") : "Continua"}
               <Arrow />
             </button>
           </div>

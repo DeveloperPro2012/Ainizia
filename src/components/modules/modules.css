@@ -909,3 +909,12 @@ button.md-sec:hover {
 .md-ob-actions > div { display: flex; gap: 8px; flex-wrap: wrap; }
 .md-ob-skip { min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--lp-soft); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .md-ob-skip:hover { color: var(--lp-bright); }
+
+/* Home senza tappe: agente in evidenza, poi attività, calendario, uso e ultimo progetto. */
+@media (min-width: 901px) {
+  .md-widget-agent { grid-column: span 7; }
+  .md-widget-activity { grid-column: span 5; }
+  .md-widget-calendar { grid-column: span 6; }
+  .md-widget-usage, .md-widget-time { grid-column: span 3; }
+}
+.md-widget-agent .md-widget-progress b { color: var(--lp-bright); font-weight: 500; }
