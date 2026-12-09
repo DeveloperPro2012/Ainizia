@@ -8,15 +8,24 @@ import type { Plan } from "@/lib/report";
 import { hasBrief, productTypeLabel } from "@/lib/chat/brief";
 import { CHAT_LIMITS, CHAT_MAX_CHARS, canSend, monthKey, remaining } from "@/lib/chat/limits";
 import { openingState, progress, reply } from "@/lib/chat/mock-agent";
-import type { ChatState } from "@/lib/chat/types";
+import { OPENER, mergeSheet } from "@/lib/chat/agent-core";
+import { briefFields } from "@/lib/chat/brief";
+import type { ChatMessage, ChatState } from "@/lib/chat/types";
 import "./chat.css";
 
 const STORE = "ainizia-chat-v1";
+const STORE_AI = "ainizia-chat-ai-v1";
 
-function load(answers: Answers): ChatState {
+const mkId = () => `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+function aiOpening(answers: Answers, month: string, used = 0): ChatState {
+  return { messages: [{ id: mkId(), role: "agent", text: OPENER, at: Date.now() }], sheet: briefFields(answers), step: 0, used, month };
+}
+
+function load(answers: Answers, ai: boolean): ChatState {
   const month = monthKey();
   try {
-    const raw = window.localStorage.getItem(STORE);
+    const raw = window.localStorage.getItem(ai ? STORE_AI : STORE);
     if (raw) {
       const s = JSON.parse(raw) as ChatState;
       if (Array.isArray(s.messages) && s.messages.length) return s.month === month ? s : { ...s, used: 0, month };
@@ -24,10 +33,10 @@ function load(answers: Answers): ChatState {
   } catch {
     /* si riparte da capo */
   }
-  return openingState(answers, month);
+  return ai ? aiOpening(answers, month) : openingState(answers, month);
 }
 
-export default function ChatView({ plan }: { plan: Plan }) {
+export default function ChatView({ plan, ai = false }: { plan: Plan; ai?: boolean }) {
   const l = useL();
   const [answers, setAnswers] = useState<Answers | null | undefined>(undefined);
   const [state, setState] = useState<ChatState | null>(null);
@@ -48,7 +57,7 @@ export default function ChatView({ plan }: { plan: Plan }) {
       a = null;
     }
     setAnswers(a);
-    if (hasBrief(a)) setState(load(a as Answers));
+    if (hasBrief(a)) setState(load(a as Answers, ai));
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
@@ -57,13 +66,13 @@ export default function ChatView({ plan }: { plan: Plan }) {
   useEffect(() => {
     if (state) {
       try {
-        window.localStorage.setItem(STORE, JSON.stringify(state));
+        window.localStorage.setItem(ai ? STORE_AI : STORE, JSON.stringify(state));
       } catch {
         /* memoria piena: la conversazione resta solo a schermo */
       }
     }
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [state, typing]);
+  }, [state, typing, ai]);
 
   if (answers === undefined) return <div className="ch-page"><p className="ch-muted" role="status">{l({ it: "Carico la conversazione", en: "Loading the conversation" })}</p></div>;
 
@@ -97,6 +106,10 @@ export default function ChatView({ plan }: { plan: Plan }) {
     }
     setError("");
     setText("");
+    if (ai) {
+      void sendAi(state, answers, value);
+      return;
+    }
     const mid = reply(state, answers, value);
     // Mostro subito il messaggio dell'utente, poi la risposta dell'agente dopo una breve pausa.
     const withUser = { ...mid, messages: mid.messages.slice(0, -1) };
@@ -108,9 +121,49 @@ export default function ChatView({ plan }: { plan: Plan }) {
     }, 700);
   }
 
+  async function sendAi(cur: ChatState, a: Answers, value: string) {
+    const userMsg: ChatMessage = { id: mkId(), role: "user", text: value.trim(), at: Date.now() };
+    const history = [...cur.messages.map((m) => ({ ...m, suggestions: undefined })), userMsg];
+    setState({ ...cur, messages: history });
+    setTyping(true);
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: history.map((m) => ({ role: m.role, text: m.text })),
+          answers: a,
+          sheet: cur.sheet.filter((f) => f.source === "chat"),
+        }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { text?: string; suggestions?: string[]; sheet?: ChatState["sheet"]; used?: number; error?: string; code?: string };
+      if (!res.ok || !j.text) {
+        // Il messaggio non è andato a buon fine: torna nel campo di testo, senza duplicati.
+        setState(cur);
+        setText(value);
+        if (j.code === "limit") setState({ ...cur, used: CHAT_LIMITS[plan] });
+        setError(j.error ?? l({ it: "Qualcosa non ha funzionato. Riprova.", en: "Something went wrong. Try again." }));
+        return;
+      }
+      const agentMsg: ChatMessage = { id: mkId(), role: "agent", text: j.text, at: Date.now(), suggestions: j.suggestions?.length ? j.suggestions : undefined };
+      setState({
+        ...cur,
+        messages: [...history, agentMsg],
+        sheet: mergeSheet(cur.sheet, j.sheet ?? []),
+        used: typeof j.used === "number" ? j.used : cur.used + 1,
+      });
+    } catch {
+      setState(cur);
+      setText(value);
+      setError(l({ it: "Il server non risponde. Controlla la connessione e riprova.", en: "The server is not responding. Check your connection and try again." }));
+    } finally {
+      setTyping(false);
+    }
+  }
+
   function reset() {
     if (!answers) return;
-    setState(openingState(answers, monthKey(), state?.used ?? 0));
+    setState(ai ? aiOpening(answers, monthKey(), state?.used ?? 0) : openingState(answers, monthKey(), state?.used ?? 0));
     setConfirmReset(false);
     setTyping(false);
   }
@@ -123,7 +176,7 @@ export default function ChatView({ plan }: { plan: Plan }) {
       <header className="ch-head">
         <div>
           <h1>{l({ it: "Il tuo agente", en: "Your agent" })}</h1>
-          <p>{type ? `${l({ it: "Progetto", en: "Project" })}: ${type}` : ""} · {l({ it: "domande", en: "questions" })} {prog.done}/{prog.total}</p>
+          <p>{type ? `${l({ it: "Progetto", en: "Project" })}: ${type}` : ""}{ai ? "" : ` · ${l({ it: "domande", en: "questions" })} ${prog.done}/${prog.total}`}</p>
         </div>
         <div className="ch-head-actions">
           <span className={`ch-counter ${left <= 3 ? "low" : ""}`} aria-live="polite">
@@ -137,7 +190,9 @@ export default function ChatView({ plan }: { plan: Plan }) {
       </header>
 
       <p className="ch-demo" role="note">
-        {l({ it: "Modalità di prova: l'agente segue una scaletta scritta a mano. L'intelligenza artificiale vera si collega più avanti.", en: "Trial mode: the agent follows a hand-written script. The real AI is connected later." })}
+        {ai
+          ? l({ it: "Le risposte sono generate da un'intelligenza artificiale e possono contenere errori: controlla sempre le scelte importanti.", en: "Answers are generated by an AI and may contain mistakes: always double-check important choices." })
+          : l({ it: "Modalità di prova: l'agente segue una scaletta scritta a mano. L'intelligenza artificiale vera si collega più avanti.", en: "Trial mode: the agent follows a hand-written script. The real AI is connected later." })}
       </p>
 
       <div className="ch-grid">
