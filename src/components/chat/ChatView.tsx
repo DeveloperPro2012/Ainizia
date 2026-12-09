@@ -8,7 +8,8 @@ import type { Plan } from "@/lib/report";
 import { hasBrief, productTypeLabel } from "@/lib/chat/brief";
 import { CHAT_LIMITS, CHAT_MAX_CHARS, canSend, monthKey, remaining } from "@/lib/chat/limits";
 import { openingState, progress, reply } from "@/lib/chat/mock-agent";
-import { OPENER, PACKAGE_COST, checklist, mergeSheet } from "@/lib/chat/agent-core";
+import { PACKAGE_COST, checklist, mergeSheet } from "@/lib/chat/agent-core";
+import { STEPS, getStep, type StepDef, type StepId } from "@/lib/chat/steps";
 import PackageView, { type PackageData } from "./PackageView";
 import { briefFields } from "@/lib/chat/brief";
 import type { ChatMessage, ChatState } from "@/lib/chat/types";
@@ -19,26 +20,64 @@ const STORE_AI = "ainizia-chat-ai-v1";
 
 const mkId = () => `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-function aiOpening(answers: Answers, month: string, used = 0): ChatState {
-  return { messages: [{ id: mkId(), role: "agent", text: OPENER, at: Date.now() }], sheet: briefFields(answers), step: 0, used, month };
+const USED_KEY = "ainizia-chat-used";
+const keyFor = (id: StepId, ai: boolean) => (ai ? `${STORE_AI}-${id}` : STORE);
+
+// I messaggi del mese sono uno solo per tutti gli step.
+function readUsed(): number {
+  try {
+    const u = JSON.parse(window.localStorage.getItem(USED_KEY) ?? "null") as { month?: string; used?: number } | null;
+    return u && u.month === monthKey() && typeof u.used === "number" ? u.used : 0;
+  } catch {
+    return 0;
+  }
+}
+function writeUsed(used: number) {
+  try {
+    window.localStorage.setItem(USED_KEY, JSON.stringify({ month: monthKey(), used }));
+  } catch {
+    /* niente */
+  }
 }
 
-function load(answers: Answers, ai: boolean): ChatState {
+// Cosa si è già deciso negli altri step: l'agente lo conosce e non lo richiede.
+function readContext(except: StepId) {
+  const out: { step: StepId; fields: { label: string; value: string }[] }[] = [];
+  for (const st of STEPS) {
+    if (st.id === except) continue;
+    try {
+      const s = JSON.parse(window.localStorage.getItem(keyFor(st.id, true)) ?? "null") as ChatState | null;
+      const fields = (s?.sheet ?? []).filter((f) => f.source === "chat").map((f) => ({ label: f.label, value: f.value }));
+      if (fields.length) out.push({ step: st.id, fields });
+    } catch {
+      /* step non ancora iniziato */
+    }
+  }
+  return out;
+}
+
+function aiOpening(step: StepDef, answers: Answers, month: string, used = 0): ChatState {
+  return { messages: [{ id: mkId(), role: "agent", text: step.opener, at: Date.now() }], sheet: step.needsBrief ? briefFields(answers) : [], step: 0, used, month };
+}
+
+function load(step: StepDef, answers: Answers, ai: boolean): ChatState {
   const month = monthKey();
+  const used = readUsed();
   try {
-    const raw = window.localStorage.getItem(ai ? STORE_AI : STORE);
+    const raw = window.localStorage.getItem(keyFor(step.id, ai));
     if (raw) {
       const s = JSON.parse(raw) as ChatState;
-      if (Array.isArray(s.messages) && s.messages.length) return s.month === month ? s : { ...s, used: 0, month };
+      if (Array.isArray(s.messages) && s.messages.length) return { ...s, used, month };
     }
   } catch {
     /* si riparte da capo */
   }
-  return ai ? aiOpening(answers, month) : openingState(answers, month);
+  return ai ? aiOpening(step, answers, month, used) : openingState(answers, month, used);
 }
 
-export default function ChatView({ plan, ai = false }: { plan: Plan; ai?: boolean }) {
+export default function ChatView({ plan, ai = false, stepId = "prodotto" }: { plan: Plan; ai?: boolean; stepId?: StepId }) {
   const l = useL();
+  const step = getStep(stepId)!;
   const [answers, setAnswers] = useState<Answers | null | undefined>(undefined);
   const [state, setState] = useState<ChatState | null>(null);
   const [text, setText] = useState("");
@@ -58,27 +97,39 @@ export default function ChatView({ plan, ai = false }: { plan: Plan; ai?: boolea
     } catch {
       a = null;
     }
-    setAnswers(a);
-    if (hasBrief(a)) setState(load(a as Answers, ai));
+    const base: Answers = a ?? {};
+    setAnswers(base);
+    if (!step.needsBrief || hasBrief(base)) setState(load(step, base, ai));
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, []);
+  }, [step, ai]);
 
   useEffect(() => {
     if (state) {
       try {
-        window.localStorage.setItem(ai ? STORE_AI : STORE, JSON.stringify(state));
+        window.localStorage.setItem(keyFor(step.id, ai), JSON.stringify(state));
+        writeUsed(state.used);
       } catch {
         /* memoria piena: la conversazione resta solo a schermo */
       }
     }
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [state, typing, ai]);
+  }, [state, typing, ai, step.id]);
 
   if (answers === undefined) return <div className="ch-page"><p className="ch-muted" role="status">{l({ it: "Carico la conversazione", en: "Loading the conversation" })}</p></div>;
 
-  if (!answers || !hasBrief(answers) || !state) {
+  if (!ai && !step.needsBrief) {
+    return (
+      <div className="ch-page ch-empty">
+        <h1>{step.title}</h1>
+        <p>{l({ it: "Questo step funziona con l'agente AI, che non è attivo in questo momento.", en: "This step works with the AI agent, which is not active right now." })}</p>
+        <a className="ch-btn" href="/percorso">{l({ it: "Torna alla home", en: "Back to home" })}</a>
+      </div>
+    );
+  }
+
+  if (step.needsBrief && (!hasBrief(answers) || !state)) {
     return (
       <div className="ch-page ch-empty">
         <h1>{l({ it: "Prima le domande iniziali", en: "Initial questions first" })}</h1>
@@ -88,8 +139,10 @@ export default function ChatView({ plan, ai = false }: { plan: Plan; ai?: boolea
     );
   }
 
+  if (!state || !answers) return <div className="ch-page"><p className="ch-muted" role="status">{l({ it: "Carico la conversazione", en: "Loading the conversation" })}</p></div>;
+
   const left = remaining(plan, state.used);
-  const cl = checklist(state.sheet);
+  const cl = checklist(state.sheet, step);
   const limitHit = left <= 0;
   const prog = progress(state, answers);
   const type = productTypeLabel(answers);
@@ -137,6 +190,8 @@ export default function ChatView({ plan, ai = false }: { plan: Plan; ai?: boolea
           messages: history.map((m) => ({ role: m.role, text: m.text })),
           answers: a,
           sheet: cur.sheet.filter((f) => f.source === "chat"),
+          step: step.id,
+          context: readContext(step.id),
         }),
       });
       const j = (await res.json().catch(() => ({}))) as { text?: string; suggestions?: string[]; sheet?: ChatState["sheet"]; used?: number; error?: string; code?: string };
@@ -177,6 +232,8 @@ export default function ChatView({ plan, ai = false }: { plan: Plan; ai?: boolea
           messages: state.messages.map((m) => ({ role: m.role, text: m.text })),
           answers,
           sheet: state.sheet.filter((f) => f.source === "chat"),
+          step: step.id,
+          context: readContext(step.id),
         }),
       });
       const j = (await res.json().catch(() => ({}))) as Partial<PackageData> & { used?: number; error?: string };
@@ -195,22 +252,31 @@ export default function ChatView({ plan, ai = false }: { plan: Plan; ai?: boolea
 
   function reset() {
     if (!answers) return;
-    setState(ai ? aiOpening(answers, monthKey(), state?.used ?? 0) : openingState(answers, monthKey(), state?.used ?? 0));
+    setState(ai ? aiOpening(step, answers, monthKey(), state?.used ?? 0) : openingState(answers, monthKey(), state?.used ?? 0));
     setConfirmReset(false);
     setTyping(false);
   }
 
-  if (pkg?.status === "ready") return <PackageView data={pkg.data} answers={answers} plan={plan} onBack={() => setPkg(null)} />;
+  if (pkg?.status === "ready") return <PackageView data={pkg.data} answers={answers} plan={plan} step={step} onBack={() => setPkg(null)} />;
 
   const last = state.messages[state.messages.length - 1];
   const suggestions = !typing && last?.role === "agent" ? last.suggestions : undefined;
 
   return (
     <div className="ch-page">
+      <nav className="ch-steps" aria-label={l({ it: "Step del percorso", en: "Path steps" })}>
+        {STEPS.map((st) => (
+          <a key={st.id} href={`/chat/${st.id}`} className={st.id === step.id ? "on" : ""} aria-current={st.id === step.id ? "page" : undefined}>
+            <b>{st.order}</b>
+            <span>{st.title}</span>
+          </a>
+        ))}
+      </nav>
+
       <header className="ch-head">
         <div>
-          <h1>{l({ it: "Il tuo agente", en: "Your agent" })}</h1>
-          <p>{type ? `${l({ it: "Progetto", en: "Project" })}: ${type}` : ""}{ai ? "" : ` · ${l({ it: "domande", en: "questions" })} ${prog.done}/${prog.total}`}</p>
+          <h1>{step.title}</h1>
+          <p>{step.id === "prodotto" && type ? `${l({ it: "Prodotto", en: "Product" })}: ${type}` : step.desc}{ai || step.id !== "prodotto" ? "" : ` · ${l({ it: "domande", en: "questions" })} ${prog.done}/${prog.total}`}</p>
         </div>
         <div className="ch-head-actions">
           <span className={`ch-counter ${left <= 3 ? "low" : ""}`} aria-live="polite">

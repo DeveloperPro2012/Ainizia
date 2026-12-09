@@ -4,7 +4,7 @@ import { buildBlocks, toPdfText } from "./blocks";
 // una barra gialla piatta in testa: niente sfumature.
 const MM = { w: 210, h: 297, left: 20, right: 20, top: 22, bottom: 22 };
 
-export async function buildPdf(opts: { name: string; document: string; technical: string }): Promise<Blob> {
+export async function buildPdf(opts: { name: string; document: string; technical: string; subtitle?: string }): Promise<Blob> {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const width = MM.w - MM.left - MM.right;
@@ -36,7 +36,7 @@ export async function buildPdf(opts: { name: string; document: string; technical
   doc.setTextColor(21, 20, 20);
   write("AINIZIA", 9, "helvetica", "bold", 0, 1.4, 2);
   write(name, 24, "helvetica", "bold", 0, 1.25, 2);
-  write(`Pacchetto del progetto · ${new Date().toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}`, 10, "helvetica", "normal", 0, 1.4, 8);
+  write(`${toPdfText(opts.subtitle ?? "Pacchetto del progetto")} · ${new Date().toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}`, 10, "helvetica", "normal", 0, 1.4, 8);
 
   for (const b of buildBlocks(opts.document, opts.technical)) {
     doc.setTextColor(21, 20, 20);

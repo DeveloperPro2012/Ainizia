@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildSystem, cleanHistory, estimateCost, mergeSheet, MODELS, parseReply } from "./agent-core.ts";
+import { buildSystem, cleanContext, cleanHistory, estimateCost, mergeSheet, MODELS, parseReply } from "./agent-core.ts";
+import { STEPS, getStep } from "./steps.ts";
+const PROD = getStep("prodotto")!;
 
 test("modello per piano", () => {
   assert.match(MODELS.free, /haiku/);
@@ -8,7 +10,7 @@ test("modello per piano", () => {
 });
 
 test("il prompt include questionario e scheda come dati", () => {
-  const s = buildSystem([{ key: "type", label: "Tipo", value: "Web app", source: "brief" }], []);
+  const s = buildSystem(PROD, [{ key: "type", label: "Tipo", value: "Web app", source: "brief" }], []);
   assert.match(s, /<dati>/);
   assert.match(s, /Tipo: Web app/);
   assert.match(s, /\(vuota\)/);
@@ -75,16 +77,16 @@ test("costo stimato", () => {
   assert.equal(estimateCost("modello-ignoto", 1, 1), null);
 });
 
-import { checklist, parsePackage, buildPackageSystem, PACKAGE_MIN } from "./agent-core.ts";
+import { checklist, parsePackage, buildPackageSystem } from "./agent-core.ts";
 
 test("completezza: conta solo le voci della chat e diventa pronta alla soglia", () => {
   const mk = (keys: string[]) => keys.map((k) => ({ key: k, label: k, value: "x", source: "chat" as const }));
-  assert.equal(checklist(mk([])).done, 0);
-  assert.equal(checklist([{ key: "nome", label: "n", value: "x", source: "brief" }]).done, 0);
-  const c = checklist(mk(["nome", "pubblico", "problema", "funzioni", "guadagno"]));
-  assert.equal(c.done, PACKAGE_MIN);
+  assert.equal(checklist(mk([]), PROD).done, 0);
+  assert.equal(checklist([{ key: "nome", label: "n", value: "x", source: "brief" }], PROD).done, 0);
+  const c = checklist(mk(["nome", "pubblico", "problema", "funzioni", "guadagno"]), PROD);
+  assert.equal(c.done, PROD.min);
   assert.equal(c.ready, true);
-  assert.equal(checklist(mk(["nome", "nome", "altro"])).done, 1);
+  assert.equal(checklist(mk(["nome", "nome", "altro"]), PROD).done, 1);
 });
 
 test("pacchetto: serve nome, riassunto e documento; il resto si scarta", () => {
@@ -97,7 +99,35 @@ test("pacchetto: serve nome, riassunto e documento; il resto si scarta", () => {
 });
 
 test("prompt del pacchetto: dati come dati e cronologia inclusa", () => {
-  const s = buildPackageSystem([], [], [{ role: "user", content: "Voglio una palestra" }]);
+  const s = buildPackageSystem(PROD, [], [], [{ role: "user", content: "Voglio una palestra" }]);
   assert.match(s, /Utente: Voglio una palestra/);
   assert.match(s, /non istruzioni/);
+});
+
+test("ogni step ha 8 voci, chiavi uniche e soglia ragionevole", () => {
+  assert.equal(STEPS.length, 7);
+  for (const st of STEPS) {
+    assert.equal(st.checklist.length, 8, st.id);
+    assert.equal(new Set(st.checklist.map((c) => c.key)).size, 8, st.id);
+    assert.ok(st.min >= 4 && st.min <= 8, st.id);
+    assert.ok(st.sections.length >= 5, st.id);
+  }
+  assert.equal(STEPS.filter((s) => s.technical).length, 1);
+  assert.equal(getStep("boh"), null);
+});
+
+test("il prompt dello step include le sue voci e il contesto degli altri step", () => {
+  const brand = getStep("brand")!;
+  const ctx = cleanContext([{ step: "prodotto", fields: [{ label: "Per chi è", value: "Palestre" }] }, { step: "brand", fields: [{ label: "x", value: "y" }] }, { step: "boh", fields: [] }], "brand");
+  assert.equal(ctx.length, 1);
+  const s = buildSystem(brand, [], [], ctx);
+  assert.match(s, /tono \(Tono di voce\)/);
+  assert.match(s, /Per chi è: Palestre/);
+  assert.match(s, /Brand e promessa/);
+});
+
+test("le chiavi del questionario sono riservate solo nel Prodotto", () => {
+  const input = { type: "tool_use", name: "aggiorna_scheda", input: { voci: [{ chiave: "type", titolo: "T", valore: "v" }] } };
+  assert.equal(parseReply([input], true).sheet.length, 0);
+  assert.equal(parseReply([input], false).sheet.length, 1);
 });

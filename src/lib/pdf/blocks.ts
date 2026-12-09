@@ -78,5 +78,6 @@ export function parsePlain(text: string): Block[] {
 export function buildBlocks(document: string, technical: string): Block[] {
   const doc = parseMarkdown(document);
   const tech = parsePlain(technical);
+  if (!technical.trim()) return doc;
   return [...doc, { t: "gap" }, { t: "h1", text: "Stack e prompt", pageBreak: true }, ...tech];
 }

@@ -1,10 +1,6 @@
-import ChatView from "@/components/chat/ChatView";
-import { requireUser } from "@/lib/auth";
-import { currentPlan } from "@/lib/plan";
+import { redirect } from "next/navigation";
+import { DEFAULT_STEP } from "@/lib/chat/steps";
 
-export default async function Page() {
-  await requireUser("/chat");
-  const plan = await currentPlan();
-  const ai = process.env.CHAT_AI_ENABLED === "true" && !!process.env.ANTHROPIC_API_KEY;
-  return <ChatView plan={plan} ai={ai} />;
+export default function Page() {
+  redirect(`/chat/${DEFAULT_STEP}`);
 }

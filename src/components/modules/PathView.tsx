@@ -2,6 +2,7 @@
 
 import type { Plan } from "@/lib/modules/types";
 import { CHAT_LIMITS } from "@/lib/chat/limits";
+import { STEPS } from "@/lib/chat/steps";
 import { useL, useSite } from "@/components/site/ui";
 import type { DashboardData } from "@/lib/dashboard";
 import { useState } from "react";
@@ -51,9 +52,9 @@ export default function PathView({ plan, data }: { plan: Plan; data: DashboardDa
       <div className="md-widget-grid">
         <section className="md-widget md-widget-project md-widget-agent">
           <div className="md-widget-top"><span>{l({ it: "Il tuo agente", en: "Your agent" })}</span><Icon><path d="M4 5h16v11H9l-5 4z" /></Icon></div>
-          <div className="md-project-body"><div><strong>{l({ it: "Costruisci il progetto a parole", en: "Build the project in conversation" })}</strong><p>{l({ it: "Rispondi a poche domande iniziali, poi lavori con l'agente: sa già cosa vuoi costruire e ti fa le domande giuste.", en: "Answer a few initial questions, then work with the agent: it already knows what you want to build and asks the right questions." })}</p>{last && <p className="md-project-name">{l({ it: "Ultimo progetto", en: "Latest project" })}: {last.name}</p>}</div></div>
+          <div className="md-project-body"><div><strong>{l({ it: "Porta avanti il progetto a parole", en: "Move the project forward in conversation" })}</strong><p>{l({ it: "Sette step, dal prodotto al pitch. In ognuno parli con l'agente e alla fine scarichi un PDF.", en: "Seven steps, from product to pitch. In each one you talk to the agent and download a PDF at the end." })}</p>{last && <p className="md-project-name">{l({ it: "Ultimo progetto", en: "Latest project" })}: {last.name}</p>}</div></div>
           <div className="md-widget-progress"><span>{l({ it: "Messaggi al mese", en: "Messages per month" })}</span><b>{CHAT_LIMITS[plan]}</b></div>
-          <a className="md-dash-action md-dash-action-fill" href="/chat">{l({ it: "Apri l'agente", en: "Open the agent" })}</a>
+          <a className="md-dash-action md-dash-action-fill" href="/chat">{l({ it: "Apri il percorso", en: "Open the path" })}</a>
         </section>
 
         <section className="md-widget md-widget-activity">
@@ -108,6 +109,19 @@ export default function PathView({ plan, data }: { plan: Plan; data: DashboardDa
           )}
         </section>
 
+
+        <section className="md-widget md-widget-stages">
+          <div className="md-widget-top"><h2>{l({ it: "I tuoi step", en: "Your steps" })}</h2><span>{l({ it: "Ordine consigliato, puoi aprirli come vuoi", en: "Suggested order, open them as you like" })}</span></div>
+          <ol className="md-stage-grid">
+            {STEPS.map((st) => (
+              <li key={st.id}>
+                <span className="md-stage-number">{st.order}</span>
+                <strong>{st.title}</strong>
+                <a href={`/chat/${st.id}`}>{l({ it: "Apri", en: "Open" })}</a>
+              </li>
+            ))}
+          </ol>
+        </section>
       </div>
     </div>
   );

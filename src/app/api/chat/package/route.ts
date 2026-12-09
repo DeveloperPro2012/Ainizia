@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { briefFields } from "@/lib/chat/brief";
-import { PACKAGE_COST, PACKAGE_MAX_TOKENS, PACKAGE_TOOL, MODELS, buildPackageSystem, checklist, cleanHistory, estimateCost, parsePackage } from "@/lib/chat/agent-core";
+import { PACKAGE_COST, PACKAGE_MAX_TOKENS, PACKAGE_TOOL, MODELS, buildPackageSystem, checklist, cleanContext, cleanHistory, estimateCost, parsePackage } from "@/lib/chat/agent-core";
+import { DEFAULT_STEP, getStep } from "@/lib/chat/steps";
 import { authorize, giveBack, takeMessages } from "@/lib/chat/guard";
 import type { SheetField } from "@/lib/chat/types";
 import { buildFullMarkdown, limitMarkdown } from "@/lib/report";
@@ -19,19 +20,22 @@ export async function POST(request: Request) {
 
   const raw = await request.text();
   if (raw.length > 96_000) return NextResponse.json({ error: "Richiesta troppo grande." }, { status: 413 });
-  let body: { messages?: unknown; answers?: unknown; sheet?: unknown };
+  let body: { messages?: unknown; answers?: unknown; sheet?: unknown; step?: unknown; context?: unknown };
   try {
     body = JSON.parse(raw);
   } catch {
     return NextResponse.json({ error: "Richiesta non valida." }, { status: 400 });
   }
-  const checked = validateAnswers(body.answers, true);
+  const step = getStep(body.step ?? DEFAULT_STEP);
+  if (!step) return NextResponse.json({ error: "Step non valido." }, { status: 400 });
+  // Il Prodotto parte dal questionario iniziale (completo); gli altri step no.
+  const checked = step.needsBrief ? validateAnswers(body.answers, true) : ({ ok: true, answers: {} } as const);
   if (!checked.ok) return NextResponse.json({ error: "Completa prima le domande iniziali." }, { status: 400 });
 
   const sheet: SheetField[] = Array.isArray(body.sheet)
     ? (body.sheet as SheetField[]).filter((f) => f && f.source === "chat" && typeof f.key === "string" && typeof f.label === "string" && typeof f.value === "string").slice(0, 30)
     : [];
-  if (!checklist(sheet).ready) return NextResponse.json({ error: "La scheda non è ancora abbastanza completa." }, { status: 400 });
+  if (!checklist(sheet, step).ready) return NextResponse.json({ error: "La scheda non è ancora abbastanza completa." }, { status: 400 });
   const turns = cleanHistory(body.messages, 1500);
 
   const taken = await takeMessages(user.id, plan, PACKAGE_COST);
@@ -45,7 +49,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         model,
         max_tokens: PACKAGE_MAX_TOKENS,
-        system: buildPackageSystem(briefFields(checked.answers), sheet, turns),
+        system: buildPackageSystem(step, step.needsBrief ? briefFields(checked.answers) : [], sheet, turns, cleanContext(body.context, step.id)),
         messages: [{ role: "user", content: "Consegna il documento del progetto." }],
         tools: [PACKAGE_TOOL],
         tool_choice: { type: "tool", name: PACKAGE_TOOL.name },
@@ -63,7 +67,7 @@ export async function POST(request: Request) {
     const outTok = j.usage?.output_tokens ?? 0;
     console.info("chat/package:", JSON.stringify({ user: user.id.slice(0, 8), plan, model, in: inTok, out: outTok, usd: estimateCost(model, inTok, outTok) }));
     // La parte tecnica (stack, passi, prompt) usa la descrizione scritta dall'agente come "idea".
-    const technical = limitMarkdown(buildFullMarkdown({ ...checked.answers, idea: pkg.summary }), plan);
+    const technical = step.technical ? limitMarkdown(buildFullMarkdown({ ...checked.answers, idea: pkg.summary }), plan) : "";
     return NextResponse.json({ name: pkg.name, summary: pkg.summary, document: pkg.document, technical, used: taken.used });
   } catch {
     giveBack(user.id, PACKAGE_COST);

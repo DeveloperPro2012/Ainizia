@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { briefFields } from "@/lib/chat/brief";
-import { MAX_REPLY_TOKENS, MODELS, TOOL, buildSystem, cleanHistory, estimateCost, parseReply } from "@/lib/chat/agent-core";
+import { MAX_REPLY_TOKENS, MODELS, TOOL, buildSystem, cleanContext, cleanHistory, estimateCost, parseReply } from "@/lib/chat/agent-core";
+import { DEFAULT_STEP, getStep } from "@/lib/chat/steps";
 import { authorize, giveBack, takeMessages } from "@/lib/chat/guard";
 import type { SheetField } from "@/lib/chat/types";
 
@@ -16,12 +17,14 @@ export async function POST(request: Request) {
 
   const raw = await request.text();
   if (raw.length > 64_000) return NextResponse.json({ error: "Richiesta troppo grande." }, { status: 413 });
-  let body: { messages?: unknown; answers?: unknown; sheet?: unknown };
+  let body: { messages?: unknown; answers?: unknown; sheet?: unknown; step?: unknown; context?: unknown };
   try {
     body = JSON.parse(raw);
   } catch {
     return NextResponse.json({ error: "Richiesta non valida." }, { status: 400 });
   }
+  const step = getStep(body.step ?? DEFAULT_STEP);
+  if (!step) return NextResponse.json({ error: "Step non valido." }, { status: 400 });
   const turns = cleanHistory(body.messages);
   if (!turns.length || turns[turns.length - 1].role !== "user") return NextResponse.json({ error: "Messaggio mancante." }, { status: 400 });
 
@@ -43,7 +46,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         model,
         max_tokens: MAX_REPLY_TOKENS,
-        system: buildSystem(briefFields(answers), sheetIn),
+        system: buildSystem(step, step.needsBrief ? briefFields(answers) : [], sheetIn, cleanContext(body.context, step.id)),
         messages: turns,
         tools: [TOOL],
         tool_choice: { type: "auto" },
@@ -56,7 +59,7 @@ export async function POST(request: Request) {
       console.error("chat: Anthropic ha risposto", res.status, j.error?.message ?? "");
       return NextResponse.json({ error: "L'agente non è raggiungibile in questo momento. Riprova." }, { status: 502 });
     }
-    const parsed = parseReply(j.content);
+    const parsed = parseReply(j.content, step.needsBrief);
     if (!parsed.text) {
       giveBack(user.id, 1);
       return NextResponse.json({ error: "L'agente non ha risposto. Riprova." }, { status: 502 });

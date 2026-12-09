@@ -24,8 +24,8 @@ const STEPS = [
   {
     title: { it: "Il tuo agente", en: "Your agent" },
     text: {
-      it: "Il progetto lo costruisci in chat con l'agente. Ti fa una domanda alla volta e la scheda del progetto si riempie mentre parli. Il piano Free ha 20 messaggi al mese, il Pro molti di più. «Non lo so» è sempre una risposta valida.",
-      en: "You build the project in chat with the agent. It asks one question at a time and the project sheet fills in as you talk. The Free plan has 20 messages a month, Pro has many more. “I don't know” is always a valid answer.",
+      it: "Il percorso ha sette step, dal prodotto al pitch: in ognuno parli con l'agente, che ti fa una domanda alla volta mentre la scheda si riempie, e alla fine scarichi un PDF. Il piano Free ha 20 messaggi al mese, il Pro molti di più. «Non lo so» è sempre una risposta valida.",
+      en: "The path has seven steps, from product to pitch: in each one you talk to the agent, which asks one question at a time while the sheet fills in, and you download a PDF at the end. The Free plan has 20 messages a month, Pro has many more. “I don't know” is always a valid answer.",
     },
   },
 ];

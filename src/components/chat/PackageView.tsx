@@ -6,10 +6,11 @@ import { LIMIT_MSG } from "@/components/account/limits";
 import { useL } from "@/components/site/ui";
 import type { Answers } from "@/lib/questions";
 import type { Plan } from "@/lib/report";
+import type { StepDef } from "@/lib/chat/steps";
 
 export type PackageData = { name: string; summary: string; document: string; technical: string };
 
-export default function PackageView({ data, answers, plan, onBack }: { data: PackageData; answers: Answers; plan: Plan; onBack: () => void }) {
+export default function PackageView({ data, answers, plan, step, onBack }: { data: PackageData; answers: Answers; plan: Plan; step: StepDef; onBack: () => void }) {
   const l = useL();
   const [tab, setTab] = useState<"doc" | "tech">("doc");
   const [busy, setBusy] = useState(false);
@@ -17,7 +18,7 @@ export default function PackageView({ data, answers, plan, onBack }: { data: Pac
   const [copied, setCopied] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
 
-  const full = `${data.document}\n\n---\n\n${data.technical}`;
+  const full = data.technical ? `${data.document}\n\n---\n\n${data.technical}` : data.document;
   const shown = tab === "doc" ? data.document : data.technical;
 
   async function copy() {
@@ -35,7 +36,7 @@ export default function PackageView({ data, answers, plan, onBack }: { data: Pac
     setPdfBusy(true);
     try {
       const { buildPdf } = await import("@/lib/pdf/render");
-      const blob = await buildPdf({ name: data.name, document: data.document, technical: data.technical });
+      const blob = await buildPdf({ name: data.name, document: data.document, technical: data.technical, subtitle: step.title });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -71,7 +72,7 @@ export default function PackageView({ data, answers, plan, onBack }: { data: Pac
       <header className="ch-head">
         <div>
           <h1>{data.name}</h1>
-          <p>{l({ it: "Il pacchetto del tuo progetto", en: "Your project package" })}</p>
+          <p>{step.title}</p>
         </div>
         <div className="ch-head-actions">
           <button type="button" className="ch-btn" onClick={onBack}>{l({ it: "Torna alla chat", en: "Back to chat" })}</button>
@@ -79,14 +80,14 @@ export default function PackageView({ data, answers, plan, onBack }: { data: Pac
       </header>
 
       <div className="ch-pkg-bar">
-        <div className="ch-tabs" role="tablist">
+        {data.technical ? <div className="ch-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === "doc"} className={tab === "doc" ? "on" : ""} onClick={() => setTab("doc")}>{l({ it: "Documento del progetto", en: "Project document" })}</button>
           <button type="button" role="tab" aria-selected={tab === "tech"} className={tab === "tech" ? "on" : ""} onClick={() => setTab("tech")}>{l({ it: "Stack e prompt", en: "Stack and prompts" })}</button>
-        </div>
+        </div> : <span />}
         <div className="ch-pkg-actions">
           <button type="button" className="ch-btn" onClick={copy}>{copied ? l({ it: "Copiato", en: "Copied" }) : l({ it: "Copia il testo", en: "Copy the text" })}</button>
           <button type="button" className="ch-btn ch-btn-fill" onClick={downloadPdf} disabled={pdfBusy}>{pdfBusy ? l({ it: "Creo il PDF", en: "Creating PDF" }) : l({ it: "Scarica il PDF", en: "Download PDF" })}</button>
-          <button type="button" className="ch-btn" onClick={save} disabled={busy}>{busy ? l({ it: "Salvo", en: "Saving" }) : l({ it: "Salva nei miei progetti", en: "Save to my projects" })}</button>
+          {step.technical && <button type="button" className="ch-btn" onClick={save} disabled={busy}>{busy ? l({ it: "Salvo", en: "Saving" }) : l({ it: "Salva nei miei progetti", en: "Save to my projects" })}</button>}
         </div>
       </div>
 
