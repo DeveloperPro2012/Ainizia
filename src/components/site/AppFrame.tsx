@@ -7,7 +7,7 @@ import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
 import { useL, useSite } from "./ui";
 
-const DASHBOARD_ROUTES = ["/percorso", "/progetti", "/abbonamento", "/impostazioni", "/salva"];
+const DASHBOARD_ROUTES = ["/chat", "/percorso", "/progetti", "/abbonamento", "/impostazioni", "/salva"];
 
 const NAV = [
   { href: "/percorso", it: "Home", en: "Home", icon: <><path d="M5 18h5a4 4 0 004-4V7h5" /><circle cx="5" cy="18" r="2" /><circle cx="19" cy="6" r="2" /></> },
