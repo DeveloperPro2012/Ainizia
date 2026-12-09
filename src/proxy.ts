@@ -20,6 +20,15 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
+  // Se l'indirizzo di ritorno non è tra quelli ammessi in Supabase, il link dell'email atterra sulla
+  // home con ?code=. Il codice vale comunque: lo si porta al ritorno e da lì alla nuova password.
+  const landing = request.nextUrl;
+  if (landing.pathname === "/" && landing.searchParams.get("code")) {
+    const url = landing.clone();
+    url.pathname = "/auth/callback";
+    url.search = `?code=${encodeURIComponent(landing.searchParams.get("code")!)}&next=/nuova-password`;
+    return NextResponse.redirect(url);
+  }
   const { data } = await supabase.auth.getUser();
   // Chi e' collegato ma non ha ancora confermato maggiore età, Termini e privacy passa dalla
   // schermata di consenso (vale anche per l'accesso con Google).

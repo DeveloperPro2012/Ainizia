@@ -58,7 +58,11 @@ export default function AuthForm({ mode, next, failed, pendingEmail }: Props) {
       if (!res.ok) return setError(res.error);
       setPassword("");
       if (res.next === "done") return finish();
-      setInfo(`Ti abbiamo scritto a ${res.email ?? email.trim()}. Inserisci il codice che trovi nell'email.`);
+      setInfo(
+        mode === "signup"
+          ? `Ti abbiamo scritto a ${res.email ?? email.trim()}. Inserisci il codice che trovi nell'email. Se non arriva e hai già un account con questa email, torna indietro e usa «Password dimenticata» dall'accesso.`
+          : `Ti abbiamo scritto a ${res.email ?? email.trim()}. Inserisci il codice che trovi nell'email.`,
+      );
       setStep("code");
     } catch {
       setError("Il server non risponde. Controlla la connessione e riprova.");
