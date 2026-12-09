@@ -33,7 +33,7 @@ function defaultName(type: string) {
 }
 
 // Le risposte vengono sempre ricontrollate qui: il browser non e' fidato.
-async function prepare(raw: unknown) {
+async function prepare(raw: unknown, prefix = "") {
   const checked = validateAnswers(raw, true);
   if (!checked.ok) return { fail: { ok: false, error: checked.error } as Fail };
   const type = String(checked.answers.type ?? "");
@@ -41,7 +41,7 @@ async function prepare(raw: unknown) {
   if (!dbType) return { fail: { ok: false, error: "Tipo di prodotto non valido" } as Fail };
   const report = await generateReport(checked.answers);
   // Nel database va il testo completo con tutti i passi. Al cliente si mostra solo quello del suo piano.
-  const storedMarkdown = buildFullMarkdown(checked.answers);
+  const storedMarkdown = prefix ? `${prefix}\n\n---\n\n${buildFullMarkdown(checked.answers)}` : buildFullMarkdown(checked.answers);
   if (new TextEncoder().encode(storedMarkdown).length > MAX_MARKDOWN_BYTES) {
     return { fail: { ok: false, error: "Report troppo grande" } as Fail };
   }
@@ -49,11 +49,13 @@ async function prepare(raw: unknown) {
 }
 
 // Crea un progetto dalle risposte (bozza del browser) e salva il primo report.
-export async function saveProjectAction(raw: unknown): Promise<{ ok: true; id: string } | Fail> {
+// Con `prefix` (il documento scritto dall'agente) il report salvato inizia da quel testo.
+export async function saveProjectAction(raw: unknown, prefix = "", name = ""): Promise<{ ok: true; id: string } | Fail> {
   const user = await getUser();
   if (!user) return NOT_LOGGED;
-  const p = await prepare(raw);
+  const p = await prepare(raw, typeof prefix === "string" ? prefix.slice(0, 40000) : "");
   if ("fail" in p) return p.fail!;
+  const title = typeof name === "string" ? name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80) : "";
   const supabase = await createClient();
   // Chi ha gia' un progetto "solo idea" non ne crea un altro (il Free ne ha uno solo): quello
   // diventa il progetto vero, con il tipo e il primo report.
@@ -72,12 +74,12 @@ export async function saveProjectAction(raw: unknown): Promise<{ ok: true; id: s
       p_markdown: p.storedMarkdown,
     });
     if (upErr) return limitFail(upErr) ?? GENERIC;
-    await supabase.from("projects").update({ name: defaultName(p.type) }).eq("id", idea.id);
+    await supabase.from("projects").update({ name: title || defaultName(p.type) }).eq("id", idea.id);
     revalidatePath("/progetti");
     return { ok: true, id: idea.id as string };
   }
   const { data: id, error } = await supabase.rpc("create_project_with_report", {
-    p_name: defaultName(p.type),
+    p_name: title || defaultName(p.type),
     p_type: p.dbType,
     p_answers: p.answers,
     p_markdown: p.storedMarkdown,

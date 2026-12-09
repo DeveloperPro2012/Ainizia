@@ -66,7 +66,7 @@ create policy "chat: leggo il mio consumo" on public.chat_usage
 
 -- Conta un messaggio in modo atomico e dice se il limite del mese lo permette.
 -- Solo il server la chiama (service role): evita che due richieste insieme superino il limite.
-create or replace function public.chat_take_message(p_user uuid, p_limit integer)
+create or replace function public.chat_take_message(p_user uuid, p_limit integer, p_count integer default 1)
 returns boolean
 language plpgsql
 security definer
@@ -78,11 +78,11 @@ declare
 begin
   insert into public.chat_usage (user_id, month, messages) values (p_user, m, 0)
     on conflict (user_id, month) do nothing;
-  update public.chat_usage set messages = messages + 1, updated_at = now()
-    where user_id = p_user and month = m and messages < p_limit
+  update public.chat_usage set messages = messages + p_count, updated_at = now()
+    where user_id = p_user and month = m and messages + p_count <= p_limit
     returning messages into n;
   return n is not null;
 end;
 $$;
-revoke all on function public.chat_take_message(uuid, integer) from public, anon, authenticated;
-grant execute on function public.chat_take_message(uuid, integer) to service_role;
+revoke all on function public.chat_take_message(uuid, integer, integer) from public, anon, authenticated;
+grant execute on function public.chat_take_message(uuid, integer, integer) to service_role;

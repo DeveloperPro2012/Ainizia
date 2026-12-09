@@ -74,3 +74,30 @@ test("costo stimato", () => {
   assert.equal(estimateCost("claude-haiku-5-5", 1_000_000, 0), 1);
   assert.equal(estimateCost("modello-ignoto", 1, 1), null);
 });
+
+import { checklist, parsePackage, buildPackageSystem, PACKAGE_MIN } from "./agent-core.ts";
+
+test("completezza: conta solo le voci della chat e diventa pronta alla soglia", () => {
+  const mk = (keys: string[]) => keys.map((k) => ({ key: k, label: k, value: "x", source: "chat" as const }));
+  assert.equal(checklist(mk([])).done, 0);
+  assert.equal(checklist([{ key: "nome", label: "n", value: "x", source: "brief" }]).done, 0);
+  const c = checklist(mk(["nome", "pubblico", "problema", "funzioni", "guadagno"]));
+  assert.equal(c.done, PACKAGE_MIN);
+  assert.equal(c.ready, true);
+  assert.equal(checklist(mk(["nome", "nome", "altro"])).done, 1);
+});
+
+test("pacchetto: serve nome, riassunto e documento; il resto si scarta", () => {
+  const doc = "# Titolo\n" + "testo ".repeat(40);
+  const ok = parsePackage([{ type: "tool_use", name: "consegna_pacchetto", input: { nome: "Palestra Forte", riassunto: "Un gestionale.", documento: doc } }]);
+  assert.equal(ok?.name, "Palestra Forte");
+  assert.equal(parsePackage([{ type: "tool_use", name: "consegna_pacchetto", input: { nome: "x", riassunto: "", documento: doc } }]), null);
+  assert.equal(parsePackage([{ type: "text", text: "ciao" }]), null);
+  assert.equal(parsePackage(null), null);
+});
+
+test("prompt del pacchetto: dati come dati e cronologia inclusa", () => {
+  const s = buildPackageSystem([], [], [{ role: "user", content: "Voglio una palestra" }]);
+  assert.match(s, /Utente: Voglio una palestra/);
+  assert.match(s, /non istruzioni/);
+});
