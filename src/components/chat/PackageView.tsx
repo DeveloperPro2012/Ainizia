@@ -15,6 +15,7 @@ export default function PackageView({ data, answers, plan, onBack }: { data: Pac
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   const full = `${data.document}\n\n---\n\n${data.technical}`;
   const shown = tab === "doc" ? data.document : data.technical;
@@ -29,13 +30,23 @@ export default function PackageView({ data, answers, plan, onBack }: { data: Pac
     }
   }
 
-  function download() {
-    const url = URL.createObjectURL(new Blob([full], { type: "text/markdown;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${data.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "progetto"}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+  async function downloadPdf() {
+    setError("");
+    setPdfBusy(true);
+    try {
+      const { buildPdf } = await import("@/lib/pdf/render");
+      const blob = await buildPdf({ name: data.name, document: data.document, technical: data.technical });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${data.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "progetto"}.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setError(l({ it: "Non sono riuscito a creare il PDF. Riprova.", en: "Could not create the PDF. Try again." }));
+    } finally {
+      setPdfBusy(false);
+    }
   }
 
   async function save() {
@@ -73,9 +84,9 @@ export default function PackageView({ data, answers, plan, onBack }: { data: Pac
           <button type="button" role="tab" aria-selected={tab === "tech"} className={tab === "tech" ? "on" : ""} onClick={() => setTab("tech")}>{l({ it: "Stack e prompt", en: "Stack and prompts" })}</button>
         </div>
         <div className="ch-pkg-actions">
-          <button type="button" className="ch-btn" onClick={copy}>{copied ? l({ it: "Copiato", en: "Copied" }) : l({ it: "Copia tutto", en: "Copy all" })}</button>
-          <button type="button" className="ch-btn" onClick={download}>{l({ it: "Scarica .md", en: "Download .md" })}</button>
-          <button type="button" className="ch-btn ch-btn-fill" onClick={save} disabled={busy}>{busy ? l({ it: "Salvo", en: "Saving" }) : l({ it: "Salva nei miei progetti", en: "Save to my projects" })}</button>
+          <button type="button" className="ch-btn" onClick={copy}>{copied ? l({ it: "Copiato", en: "Copied" }) : l({ it: "Copia il testo", en: "Copy the text" })}</button>
+          <button type="button" className="ch-btn ch-btn-fill" onClick={downloadPdf} disabled={pdfBusy}>{pdfBusy ? l({ it: "Creo il PDF", en: "Creating PDF" }) : l({ it: "Scarica il PDF", en: "Download PDF" })}</button>
+          <button type="button" className="ch-btn" onClick={save} disabled={busy}>{busy ? l({ it: "Salvo", en: "Saving" }) : l({ it: "Salva nei miei progetti", en: "Save to my projects" })}</button>
         </div>
       </div>
 
