@@ -76,3 +76,15 @@ export async function syncSubscription(
   if (e2) throw new Error(`profiles: ${e2.message}`);
   return true;
 }
+
+// Rete di sicurezza: chiede a Stripe lo stato reale degli abbonamenti del cliente e lo allinea al nostro
+// database. Serve quando il webhook è in ritardo o non arriva: chi ha pagato non deve restare Free.
+export async function reconcileSubscription(stripe: Stripe, userId: string): Promise<boolean> {
+  const admin = createAdminClient();
+  const { data: row } = await admin.from("subscriptions").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
+  if (!row?.stripe_customer_id) return false;
+  const list = await stripe.subscriptions.list({ customer: row.stripe_customer_id, status: "all", limit: 10 });
+  const live = list.data.find((s) => ["active", "trialing", "past_due"].includes(s.status)) ?? list.data[0];
+  if (!live) return false;
+  return syncSubscription(stripe, live.id, userId);
+}
