@@ -111,7 +111,8 @@ export default function ProjectView({ project, reports, plan }: { project: Proje
         </div>
       ) : (
         <div className="ac-row ac-actions">
-          <a className="lp-pill lp-pill-fill" href={`/progetti/${project.id}/modifica`}>{l({ it: "Modifica le risposte e rigenera", en: "Edit answers and regenerate" })}</a>
+          <a className="lp-pill lp-pill-fill" href={`/progetti/${project.id}/percorso`}>{l({ it: "Percorso con l'agente", en: "Path with the agent" })}</a>
+          <a className="lp-pill" href={`/progetti/${project.id}/modifica`}>{l({ it: "Modifica le risposte e rigenera", en: "Edit answers and regenerate" })}</a>
           <button type="button" className="lp-pill" onClick={() => setRenaming(true)}>{l({ it: "Rinomina", en: "Rename" })}</button>
           <button
             type="button"

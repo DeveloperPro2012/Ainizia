@@ -54,7 +54,7 @@ export default function PathView({ plan, data }: { plan: Plan; data: DashboardDa
           <div className="md-widget-top"><span>{l({ it: "Il tuo agente", en: "Your agent" })}</span><Icon><path d="M4 5h16v11H9l-5 4z" /></Icon></div>
           <div className="md-project-body"><div><strong>{l({ it: "Porta avanti il progetto a parole", en: "Move the project forward in conversation" })}</strong><p>{l({ it: "Sette step, dal prodotto al pitch. In ognuno parli con l'agente e alla fine scarichi un PDF.", en: "Seven steps, from product to pitch. In each one you talk to the agent and download a PDF at the end." })}</p>{last && <p className="md-project-name">{l({ it: "Ultimo progetto", en: "Latest project" })}: {last.name}</p>}</div></div>
           <div className="md-widget-progress"><span>{l({ it: "Messaggi al mese", en: "Messages per month" })}</span><b>{CHAT_LIMITS[plan]}</b></div>
-          <a className="md-dash-action md-dash-action-fill" href="/chat">{l({ it: "Apri il percorso", en: "Open the path" })}</a>
+          <a className="md-dash-action md-dash-action-fill" href={last ? `/progetti/${last.id}/percorso` : "/questionario"}>{l({ it: "Apri il percorso", en: "Open the path" })}</a>
         </section>
 
         <section className="md-widget md-widget-activity">
@@ -117,7 +117,7 @@ export default function PathView({ plan, data }: { plan: Plan; data: DashboardDa
               <li key={st.id}>
                 <span className="md-stage-number">{st.order}</span>
                 <strong>{st.title}</strong>
-                <a href={`/chat/${st.id}`}>{l({ it: "Apri", en: "Open" })}</a>
+                <a href={last ? `/progetti/${last.id}/percorso/${st.id}` : "/questionario"}>{l({ it: "Apri", en: "Open" })}</a>
               </li>
             ))}
           </ol>

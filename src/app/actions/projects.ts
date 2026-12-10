@@ -89,6 +89,52 @@ export async function saveProjectAction(raw: unknown, prefix = "", name = ""): P
   return { ok: true, id: id as string };
 }
 
+// Fine del questionario: nasce il progetto (il contenitore del percorso con l'agente), senza report.
+// Il limite di progetti del piano lo applica il database.
+export async function createProjectFromBriefAction(raw: unknown): Promise<{ ok: true; id: string } | Fail> {
+  const user = await getUser();
+  if (!user) return NOT_LOGGED;
+  const checked = validateAnswers(raw, true);
+  if (!checked.ok) return { ok: false, error: checked.error };
+  const type = String(checked.answers.type ?? "");
+  const dbType = TYPE_TO_DB[type];
+  if (!dbType) return { ok: false, error: "Tipo di prodotto non valido" };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("projects")
+    .insert({ name: defaultName(type), product_type: dbType, answers: checked.answers })
+    .select("id")
+    .single();
+  if (error || !data) return limitFail(error) ?? GENERIC;
+  revalidatePath("/progetti");
+  return { ok: true, id: data.id as string };
+}
+
+// Il pacchetto dello step Prodotto diventa il report del progetto (il progetto esiste già).
+export async function savePackageToProjectAction(projectId: string, prefix: string, name = "", idea = ""): Promise<{ ok: true; id: string } | Fail> {
+  const user = await getUser();
+  if (!user) return NOT_LOGGED;
+  const supabase = await createClient();
+  const { data: project } = await supabase.from("projects").select("id, answers").eq("id", projectId).maybeSingle();
+  if (!project) return GENERIC;
+  const base = project.answers && typeof project.answers === "object" ? (project.answers as Record<string, unknown>) : {};
+  const withIdea = typeof idea === "string" && idea.trim() ? { ...base, idea: idea.slice(0, 2000) } : base;
+  const p = await prepare(withIdea, typeof prefix === "string" ? prefix.slice(0, 40000) : "");
+  if ("fail" in p) return p.fail!;
+  const { error } = await supabase.rpc("add_report_version", {
+    p_project: project.id,
+    p_type: p.dbType,
+    p_answers: p.answers,
+    p_markdown: p.storedMarkdown,
+  });
+  if (error) return limitFail(error) ?? GENERIC;
+  const title = typeof name === "string" ? name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80) : "";
+  if (title) await supabase.from("projects").update({ name: title }).eq("id", project.id);
+  revalidatePath("/progetti");
+  revalidatePath(`/progetti/${project.id}`);
+  return { ok: true, id: project.id as string };
+}
+
 // Nuova versione: aggiorna le risposte del progetto e aggiunge un report datato.
 export async function saveVersionAction(
   projectId: string,

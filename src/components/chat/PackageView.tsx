@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { saveProjectAction } from "@/app/actions/projects";
+import { savePackageToProjectAction } from "@/app/actions/projects";
 import { saveDocumentAction } from "@/app/actions/chat-store";
 import { LIMIT_MSG } from "@/components/account/limits";
 import { useL } from "@/components/site/ui";
@@ -11,7 +11,7 @@ import type { StepDef } from "@/lib/chat/steps";
 
 export type PackageData = { name: string; summary: string; document: string; technical: string };
 
-export default function PackageView({ data, answers, plan, step, onBack }: { data: PackageData; answers: Answers; plan: Plan; step: StepDef; onBack: () => void }) {
+export default function PackageView({ data, answers, projectId, plan, step, onBack }: { data: PackageData; answers: Answers; projectId: string; plan: Plan; step: StepDef; onBack: () => void }) {
   const l = useL();
   const [tab, setTab] = useState<"doc" | "tech">("doc");
   const [busy, setBusy] = useState(false);
@@ -55,7 +55,7 @@ export default function PackageView({ data, answers, plan, step, onBack }: { dat
     setError("");
     setBusy(true);
     try {
-      const res = await saveDocumentAction(step.id, { name: data.name, document: data.document, technical: data.technical });
+      const res = await saveDocumentAction(projectId, step.id, { name: data.name, document: data.document, technical: data.technical });
       if (res.ok) {
         window.location.assign("/documenti");
         return;
@@ -74,7 +74,7 @@ export default function PackageView({ data, answers, plan, step, onBack }: { dat
     setError("");
     setBusy(true);
     try {
-      const res = await saveProjectAction({ ...answers, idea: data.summary }, data.document, data.name);
+      const res = await savePackageToProjectAction(projectId, data.document, data.name, data.summary);
       if (!res.ok) {
         setError(res.code ? l(LIMIT_MSG[res.code]) : res.error);
         return;

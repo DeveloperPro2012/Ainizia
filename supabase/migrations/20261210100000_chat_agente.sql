@@ -1,4 +1,5 @@
--- Chat con l'agente: una conversazione per utente e per step, i documenti prodotti e il consumo mensile.
+-- Chat con l'agente: una conversazione per progetto e per step, i documenti prodotti e il consumo mensile.
+-- Il progetto è il contenitore: cancellando un progetto si cancellano anche conversazioni e documenti.
 -- NON ancora applicata. Da mostrare, applicare al database di sviluppo e provare prima di accendere CHAT_DB_ENABLED.
 -- Principio: l'utente LEGGE e CANCELLA i suoi dati, ma non scrive mai direttamente messaggi, documenti
 -- e conteggi. Li scrive solo il server (service role) dopo aver controllato accesso, consenso e limite.
@@ -6,6 +7,7 @@
 create table public.chat_conversations (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
   step text not null check (step in ('prodotto', 'idea', 'validazione', 'brand', 'marketing', 'funnel', 'pitch')),
   -- Elenco dei messaggi {id, role, text, at}. Tetto di dimensione: la conversazione non cresce all'infinito.
   messages jsonb not null default '[]'::jsonb check (jsonb_typeof(messages) = 'array' and pg_column_size(messages) <= 262144),
@@ -13,8 +15,9 @@ create table public.chat_conversations (
   sheet jsonb not null default '[]'::jsonb check (jsonb_typeof(sheet) = 'array' and pg_column_size(sheet) <= 131072),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (user_id, step)
+  unique (project_id, step)
 );
+create index chat_conversations_user_idx on public.chat_conversations (user_id);
 
 create trigger chat_conversations_touch
   before update on public.chat_conversations
@@ -24,6 +27,7 @@ create trigger chat_conversations_touch
 create table public.chat_documents (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
   step text not null check (step in ('prodotto', 'idea', 'validazione', 'brand', 'marketing', 'funnel', 'pitch')),
   name text not null check (char_length(name) between 1 and 80),
   document text not null check (char_length(document) between 1 and 40000),
@@ -31,6 +35,7 @@ create table public.chat_documents (
   created_at timestamptz not null default now()
 );
 create index chat_documents_user_idx on public.chat_documents (user_id, created_at desc);
+create index chat_documents_project_idx on public.chat_documents (project_id);
 
 -- Consumo per utente e mese (mese = primo giorno, UTC). Una riga sola per utente e mese.
 create table public.chat_usage (

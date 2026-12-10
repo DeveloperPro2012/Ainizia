@@ -59,7 +59,7 @@ export default function DocsList({ docs: initial, off, failed }: { docs: DocRow[
           <li key={d.id}>
             <div>
               <strong>{d.name}</strong>
-              <small>{getStep(d.step)?.title ?? d.step} · {new Date(d.created_at).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}</small>
+              <small>{d.project_name ? `${d.project_name} · ` : ""}{getStep(d.step)?.title ?? d.step} · {new Date(d.created_at).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}</small>
             </div>
             <div className="ch-pkg-actions">
               <button type="button" className="ch-btn ch-btn-fill" onClick={() => pdf(d)} disabled={busy === d.id}>{busy === d.id ? l({ it: "Un momento", en: "One moment" }) : l({ it: "Scarica il PDF", en: "Download PDF" })}</button>

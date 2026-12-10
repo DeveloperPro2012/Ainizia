@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useL } from "@/components/site/ui";
-import { DRAFT_KEY } from "@/lib/draft";
 import type { Answers } from "@/lib/questions";
 import type { Plan } from "@/lib/report";
 import { hasBrief, productTypeLabel } from "@/lib/chat/brief";
@@ -22,7 +21,7 @@ const STORE_AI = "ainizia-chat-ai-v1";
 const mkId = () => `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 const USED_KEY = "ainizia-chat-used";
-const keyFor = (id: StepId, ai: boolean) => (ai ? `${STORE_AI}-${id}` : STORE);
+const keyFor = (pid: string, id: StepId, ai: boolean) => (ai ? `${STORE_AI}-${pid}-${id}` : `${STORE}-${pid}`);
 
 // I messaggi del mese sono uno solo per tutti gli step.
 function readUsed(): number {
@@ -42,12 +41,12 @@ function writeUsed(used: number) {
 }
 
 // Cosa si è già deciso negli altri step: l'agente lo conosce e non lo richiede.
-function readContext(except: StepId) {
+function readContext(pid: string, except: StepId) {
   const out: { step: StepId; fields: { label: string; value: string }[] }[] = [];
   for (const st of STEPS) {
     if (st.id === except) continue;
     try {
-      const s = JSON.parse(window.localStorage.getItem(keyFor(st.id, true)) ?? "null") as ChatState | null;
+      const s = JSON.parse(window.localStorage.getItem(keyFor(pid, st.id, true)) ?? "null") as ChatState | null;
       const fields = (s?.sheet ?? []).filter((f) => f.source === "chat").map((f) => ({ label: f.label, value: f.value }));
       if (fields.length) out.push({ step: st.id, fields });
     } catch {
@@ -61,11 +60,11 @@ function aiOpening(step: StepDef, answers: Answers, month: string, used = 0): Ch
   return { messages: [{ id: mkId(), role: "agent", text: step.opener, at: Date.now() }], sheet: step.needsBrief ? briefFields(answers) : [], step: 0, used, month };
 }
 
-function load(step: StepDef, answers: Answers, ai: boolean): ChatState {
+function load(pid: string, step: StepDef, answers: Answers, ai: boolean): ChatState {
   const month = monthKey();
   const used = readUsed();
   try {
-    const raw = window.localStorage.getItem(keyFor(step.id, ai));
+    const raw = window.localStorage.getItem(keyFor(pid, step.id, ai));
     if (raw) {
       const s = JSON.parse(raw) as ChatState;
       if (Array.isArray(s.messages) && s.messages.length) return { ...s, used, month };
@@ -76,10 +75,13 @@ function load(step: StepDef, answers: Answers, ai: boolean): ChatState {
   return ai ? aiOpening(step, answers, month, used) : openingState(answers, month, used);
 }
 
-export default function ChatView({ plan, ai = false, stepId = "prodotto", persist = false }: { plan: Plan; ai?: boolean; stepId?: StepId; persist?: boolean }) {
+export type ChatProject = { id: string; name: string; answers: Answers };
+
+export default function ChatView({ plan, ai = false, stepId = "prodotto", persist = false, project, projects }: { plan: Plan; ai?: boolean; stepId?: StepId; persist?: boolean; project: ChatProject; projects: { id: string; name: string }[] }) {
   const l = useL();
   const step = getStep(stepId)!;
-  const [answers, setAnswers] = useState<Answers | null | undefined>(undefined);
+  const answers: Answers = project.answers;
+  const pid = project.id;
   const [state, setState] = useState<ChatState | null>(null);
   const [text, setText] = useState("");
   const [typing, setTyping] = useState(false);
@@ -95,21 +97,13 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto", persis
   const [saveNote, setSaveNote] = useState<"" | "saving" | "saved" | "error">("");
 
   useEffect(() => {
-    let a: Answers | null = null;
-    try {
-      const raw = window.localStorage.getItem(DRAFT_KEY);
-      a = raw ? ((JSON.parse(raw) as { answers?: Answers }).answers ?? null) : null;
-    } catch {
-      a = null;
-    }
-    const base: Answers = a ?? {};
-    setAnswers(base);
+    const base: Answers = answers;
     if (!step.needsBrief || hasBrief(base)) {
-      const local = load(step, base, ai);
+      const local = load(pid, step, base, ai);
       if (persist && ai) {
         // Con l'account collegato la conversazione vera sta sul server: il browser è solo la copia.
         void (async () => {
-          const [srv, used, ctx] = await Promise.all([loadStepAction(step.id), loadUsedAction(), loadContextAction(step.id)]);
+          const [srv, used, ctx] = await Promise.all([loadStepAction(pid, step.id), loadUsedAction(), loadContextAction(pid, step.id)]);
           ctxRef.current = ctx.length ? (ctx as ReturnType<typeof readContext>) : [];
           if (srv.ok && srv.messages.length) {
             setState({ messages: srv.messages, sheet: srv.sheet ?? (step.needsBrief ? briefFields(base) : []), step: 0, used: used ?? local.used, month: monthKey() });
@@ -127,12 +121,12 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto", persis
       if (timer.current) clearTimeout(timer.current);
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [step, ai, persist]);
+  }, [step, ai, persist, pid, answers]);
 
   useEffect(() => {
     if (state) {
       try {
-        window.localStorage.setItem(keyFor(step.id, ai), JSON.stringify(state));
+        window.localStorage.setItem(keyFor(pid, step.id, ai), JSON.stringify(state));
         writeUsed(state.used);
       } catch {
         /* memoria piena: la conversazione resta solo a schermo */
@@ -143,20 +137,18 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto", persis
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(async () => {
         setSaveNote("saving");
-        const r = await saveStepAction(step.id, { messages: state.messages, sheet: state.sheet });
+        const r = await saveStepAction(pid, step.id, { messages: state.messages, sheet: state.sheet });
         setSaveNote(r.ok ? "saved" : "error");
       }, 900);
     }
-  }, [state, typing, ai, step.id, persist]);
-
-  if (answers === undefined) return <div className="ch-page"><p className="ch-muted" role="status">{l({ it: "Carico la conversazione", en: "Loading the conversation" })}</p></div>;
+  }, [state, typing, ai, step.id, persist, pid]);
 
   if (!ai && !step.needsBrief) {
     return (
       <div className="ch-page ch-empty">
         <h1>{step.title}</h1>
         <p>{l({ it: "Questo step funziona con l'agente AI, che non è attivo in questo momento.", en: "This step works with the AI agent, which is not active right now." })}</p>
-        <a className="ch-btn" href="/percorso">{l({ it: "Torna alla home", en: "Back to home" })}</a>
+        <a className="ch-btn" href={`/progetti/${pid}/percorso`}>{l({ it: "Torna al percorso", en: "Back to the path" })}</a>
       </div>
     );
   }
@@ -166,12 +158,12 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto", persis
       <div className="ch-page ch-empty">
         <h1>{l({ it: "Prima le domande iniziali", en: "Initial questions first" })}</h1>
         <p>{l({ it: "L'agente parte da quello che gli racconti nel questionario: tipo di prodotto, accessi, pagamenti e così via. Servono pochi minuti, poi si continua a parole.", en: "The agent starts from what you tell it in the questionnaire: product type, sign-in, payments and so on. It takes a few minutes, then you continue in conversation." })}</p>
-        <a className="ch-btn ch-btn-fill" href="/questionario">{l({ it: "Rispondi alle domande", en: "Answer the questions" })}</a>
+        <a className="ch-btn ch-btn-fill" href="/questionario">{l({ it: "Nuovo progetto", en: "New project" })}</a>
       </div>
     );
   }
 
-  if (!state || !answers) return <div className="ch-page"><p className="ch-muted" role="status">{l({ it: "Carico la conversazione", en: "Loading the conversation" })}</p></div>;
+  if (!state) return <div className="ch-page"><p className="ch-muted" role="status">{l({ it: "Carico la conversazione", en: "Loading the conversation" })}</p></div>;
 
   const left = remaining(plan, state.used);
   const cl = checklist(state.sheet, step);
@@ -180,7 +172,7 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto", persis
   const type = productTypeLabel(answers);
 
   function send(value: string) {
-    if (!state || !answers || typing) return;
+    if (!state || typing) return;
     const ok = canSend(plan, state.used, value);
     if (!ok.ok) {
       setError(
@@ -223,7 +215,7 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto", persis
           answers: a,
           sheet: cur.sheet.filter((f) => f.source === "chat"),
           step: step.id,
-          context: ctxRef.current ?? readContext(step.id),
+          context: ctxRef.current ?? readContext(pid, step.id),
         }),
       });
       const j = (await res.json().catch(() => ({}))) as { text?: string; suggestions?: string[]; sheet?: ChatState["sheet"]; used?: number; error?: string; code?: string };
@@ -252,7 +244,7 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto", persis
   }
 
   async function makePackage() {
-    if (!state || !answers || pkg?.status === "loading") return;
+    if (!state || pkg?.status === "loading") return;
     setError("");
     setSheetOpen(false);
     setPkg({ status: "loading" });
@@ -265,7 +257,7 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto", persis
           answers,
           sheet: state.sheet.filter((f) => f.source === "chat"),
           step: step.id,
-          context: ctxRef.current ?? readContext(step.id),
+          context: ctxRef.current ?? readContext(pid, step.id),
         }),
       });
       const j = (await res.json().catch(() => ({}))) as Partial<PackageData> & { used?: number; error?: string };
@@ -283,15 +275,14 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto", persis
   }
 
   function reset() {
-    if (!answers) return;
     const fresh = ai ? aiOpening(step, answers, monthKey(), state?.used ?? 0) : openingState(answers, monthKey(), state?.used ?? 0);
     setState(fresh);
-    if (persist && ai) void saveStepAction(step.id, { messages: fresh.messages, sheet: fresh.sheet });
+    if (persist && ai) void saveStepAction(pid, step.id, { messages: fresh.messages, sheet: fresh.sheet });
     setConfirmReset(false);
     setTyping(false);
   }
 
-  if (pkg?.status === "ready") return <PackageView data={pkg.data} answers={answers} plan={plan} step={step} onBack={() => setPkg(null)} />;
+  if (pkg?.status === "ready") return <PackageView data={pkg.data} answers={answers} projectId={pid} plan={plan} step={step} onBack={() => setPkg(null)} />;
 
   const last = state.messages[state.messages.length - 1];
   const suggestions = !typing && last?.role === "agent" ? last.suggestions : undefined;
@@ -300,7 +291,7 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto", persis
     <div className="ch-page">
       <nav className="ch-steps" aria-label={l({ it: "Step del percorso", en: "Path steps" })}>
         {STEPS.map((st) => (
-          <a key={st.id} href={`/chat/${st.id}`} className={st.id === step.id ? "on" : ""} aria-current={st.id === step.id ? "page" : undefined}>
+          <a key={st.id} href={`/progetti/${pid}/percorso/${st.id}`} className={st.id === step.id ? "on" : ""} aria-current={st.id === step.id ? "page" : undefined}>
             <b>{st.order}</b>
             <span>{st.title}</span>
           </a>
@@ -309,6 +300,16 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto", persis
 
       <header className="ch-head">
         <div>
+          {projects.length > 1 ? (
+            <label className="ch-project">
+              <span>{l({ it: "Progetto", en: "Project" })}</span>
+              <select value={pid} onChange={(e) => window.location.assign(`/progetti/${e.target.value}/percorso/${step.id}`)}>
+                {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+          ) : (
+            <p className="ch-project-name">{project.name}</p>
+          )}
           <h1>{step.title}</h1>
           <p>{step.id === "prodotto" && type ? `${l({ it: "Prodotto", en: "Product" })}: ${type}` : step.desc}{ai || step.id !== "prodotto" ? "" : ` · ${l({ it: "domande", en: "questions" })} ${prog.done}/${prog.total}`}</p>
         </div>
@@ -436,7 +437,7 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto", persis
             ) : (
               <button type="button" className="ch-btn" onClick={() => setConfirmReset(true)}>{l({ it: "Ricomincia la conversazione", en: "Start the conversation over" })}</button>
             )}
-            <a className="ch-btn" href="/questionario">{l({ it: "Modifica le risposte iniziali", en: "Edit the initial answers" })}</a>
+            <a className="ch-btn" href={`/progetti/${pid}`}>{l({ it: "Apri il progetto", en: "Open the project" })}</a>
           </div>
         </aside>
       </div>

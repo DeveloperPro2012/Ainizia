@@ -7,7 +7,7 @@ import { isVisible, missingRequired, pruneAnswers } from "@/lib/questions";
 import type { Logo } from "@/lib/logos";
 import type { Report } from "@/lib/report";
 import { generateReportAction } from "@/app/actions/report";
-import { saveVersionAction } from "@/app/actions/projects";
+import { createProjectFromBriefAction, saveVersionAction } from "@/app/actions/projects";
 import { DRAFT_KEY } from "@/lib/draft";
 
 // In modalita progetto (projectId) le risposte arrivano dall'account e ogni
@@ -315,16 +315,35 @@ export default function Wizard({ questions, logos, projectId, initialAnswers }: 
       setError("Mancano delle risposte. Torna indietro e completa le domande.");
       return;
     }
-    // Nuovo progetto: il questionario non genera più il report. Le risposte restano nella bozza e
-    // passano all'agente, che costruisce il progetto insieme all'utente.
+    // Nuovo progetto: il questionario non genera più il report. Crea il progetto nell'account (con le
+    // risposte) e apre il suo percorso con l'agente.
     if (!projectId) {
-      try {
-        window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ answers: clean, idx }));
-      } catch {
-        /* se la memoria è piena l'agente chiederà di rifare le domande */
-      }
       setBusy(true);
-      window.location.assign("/chat");
+      try {
+        const res = await createProjectFromBriefAction(clean);
+        if (!res.ok) {
+          setError(
+            res.code === "limit_projects"
+              ? "Hai già il numero di progetti del tuo piano. Cancellane uno dalla pagina Progetti o passa a Pro."
+              : res.error === "Devi accedere per salvare."
+                ? "La sessione è scaduta. Accedi di nuovo."
+                : "Qualcosa non ha funzionato. Riprova.",
+          );
+          setBusy(false);
+          setFinishing(false);
+          return;
+        }
+        try {
+          window.localStorage.removeItem(DRAFT_KEY);
+        } catch {
+          /* niente da cancellare */
+        }
+        window.location.assign(`/progetti/${res.id}/percorso/prodotto`);
+      } catch {
+        setError("Il server non risponde. Controlla la connessione e riprova.");
+        setBusy(false);
+        setFinishing(false);
+      }
       return;
     }
     setBusy(true);
