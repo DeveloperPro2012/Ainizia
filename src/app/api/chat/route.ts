@@ -53,21 +53,25 @@ export async function POST(request: Request) {
       }),
       signal: AbortSignal.timeout(45_000),
     });
-    const j = (await res.json().catch(() => ({}))) as { content?: unknown; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
+    const j = (await res.json().catch(() => ({}))) as { content?: unknown; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
     if (!res.ok) {
       giveBack(user.id, 1);
       console.error("chat: Anthropic ha risposto", res.status, j.error?.message ?? "");
       return NextResponse.json({ error: "L'agente non è raggiungibile in questo momento. Riprova." }, { status: 502 });
     }
     const parsed = parseReply(j.content, step.needsBrief);
+    // Se il modello ha aggiornato la scheda ma non ha scritto testo, l'utente riceve un invito a continuare
+    // (la scheda è già a posto) invece di un errore.
+    if (!parsed.text && parsed.sheet.length) parsed.text = "Ho aggiornato la scheda con quello che mi hai detto. Vuoi aggiungere altro o passiamo alla voce successiva?";
     if (!parsed.text) {
+      console.error("chat: risposta senza testo", j.stop_reason ?? "");
       giveBack(user.id, 1);
       return NextResponse.json({ error: "L'agente non ha risposto. Riprova." }, { status: 502 });
     }
     const inTok = j.usage?.input_tokens ?? 0;
     const outTok = j.usage?.output_tokens ?? 0;
     // Registro dei costi (per ora nel log del server; con il database va in chat_usage).
-    console.info("chat:", JSON.stringify({ user: user.id.slice(0, 8), plan, model, in: inTok, out: outTok, usd: estimateCost(model, inTok, outTok) }));
+    console.info("chat:", JSON.stringify({ user: user.id.slice(0, 8), plan, model, stop: j.stop_reason, in: inTok, out: outTok, usd: estimateCost(model, inTok, outTok) }));
     return NextResponse.json({ ...parsed, used: taken.used });
   } catch {
     giveBack(user.id, 1);

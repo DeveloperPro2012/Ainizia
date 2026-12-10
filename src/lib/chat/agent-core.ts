@@ -8,7 +8,8 @@ import { getStep, type StepDef } from "./steps.ts";
 
 export const MODELS: Record<Plan, string> = { free: "claude-haiku-5-5", pro: "claude-sonnet-5-5" };
 export const MAX_HISTORY = 20;
-export const MAX_REPLY_TOKENS = 700;
+// Il tetto comprende testo, scheda aggiornata e ragionamento del modello: con 700 la risposta si tagliava a metà.
+export const MAX_REPLY_TOKENS = 2000;
 
 
 const SYSTEM = `Sei l'agente di Ainizia. Aiuti una persona a portare avanti il suo progetto insieme a te, in italiano, con parole semplici e frasi brevi.
