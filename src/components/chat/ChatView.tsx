@@ -11,6 +11,7 @@ import { openingState, progress, reply } from "@/lib/chat/mock-agent";
 import { PACKAGE_COST, checklist, mergeSheet } from "@/lib/chat/agent-core";
 import { STEPS, getStep, type StepDef, type StepId } from "@/lib/chat/steps";
 import PackageView, { type PackageData } from "./PackageView";
+import { loadContextAction, loadStepAction, loadUsedAction, saveStepAction } from "@/app/actions/chat-store";
 import { briefFields } from "@/lib/chat/brief";
 import type { ChatMessage, ChatState } from "@/lib/chat/types";
 import "./chat.css";
@@ -75,7 +76,7 @@ function load(step: StepDef, answers: Answers, ai: boolean): ChatState {
   return ai ? aiOpening(step, answers, month, used) : openingState(answers, month, used);
 }
 
-export default function ChatView({ plan, ai = false, stepId = "prodotto" }: { plan: Plan; ai?: boolean; stepId?: StepId }) {
+export default function ChatView({ plan, ai = false, stepId = "prodotto", persist = false }: { plan: Plan; ai?: boolean; stepId?: StepId; persist?: boolean }) {
   const l = useL();
   const step = getStep(stepId)!;
   const [answers, setAnswers] = useState<Answers | null | undefined>(undefined);
@@ -88,6 +89,10 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto" }: { pl
   const [pkg, setPkg] = useState<{ status: "loading" } | { status: "ready"; data: PackageData } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ctxRef = useRef<ReturnType<typeof readContext> | null>(null);
+  const loaded = useRef(false);
+  const [saveNote, setSaveNote] = useState<"" | "saving" | "saved" | "error">("");
 
   useEffect(() => {
     let a: Answers | null = null;
@@ -99,11 +104,30 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto" }: { pl
     }
     const base: Answers = a ?? {};
     setAnswers(base);
-    if (!step.needsBrief || hasBrief(base)) setState(load(step, base, ai));
+    if (!step.needsBrief || hasBrief(base)) {
+      const local = load(step, base, ai);
+      if (persist && ai) {
+        // Con l'account collegato la conversazione vera sta sul server: il browser è solo la copia.
+        void (async () => {
+          const [srv, used, ctx] = await Promise.all([loadStepAction(step.id), loadUsedAction(), loadContextAction(step.id)]);
+          ctxRef.current = ctx.length ? (ctx as ReturnType<typeof readContext>) : [];
+          if (srv.ok && srv.messages.length) {
+            setState({ messages: srv.messages, sheet: srv.sheet ?? (step.needsBrief ? briefFields(base) : []), step: 0, used: used ?? local.used, month: monthKey() });
+          } else {
+            setState({ ...local, used: used ?? local.used });
+          }
+          loaded.current = true;
+        })();
+      } else {
+        setState(local);
+        loaded.current = true;
+      }
+    }
     return () => {
       if (timer.current) clearTimeout(timer.current);
+      if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [step, ai]);
+  }, [step, ai, persist]);
 
   useEffect(() => {
     if (state) {
@@ -115,7 +139,15 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto" }: { pl
       }
     }
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [state, typing, ai, step.id]);
+    if (persist && ai && state && loaded.current && !typing && state.messages.length > 1) {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(async () => {
+        setSaveNote("saving");
+        const r = await saveStepAction(step.id, { messages: state.messages, sheet: state.sheet });
+        setSaveNote(r.ok ? "saved" : "error");
+      }, 900);
+    }
+  }, [state, typing, ai, step.id, persist]);
 
   if (answers === undefined) return <div className="ch-page"><p className="ch-muted" role="status">{l({ it: "Carico la conversazione", en: "Loading the conversation" })}</p></div>;
 
@@ -191,7 +223,7 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto" }: { pl
           answers: a,
           sheet: cur.sheet.filter((f) => f.source === "chat"),
           step: step.id,
-          context: readContext(step.id),
+          context: ctxRef.current ?? readContext(step.id),
         }),
       });
       const j = (await res.json().catch(() => ({}))) as { text?: string; suggestions?: string[]; sheet?: ChatState["sheet"]; used?: number; error?: string; code?: string };
@@ -233,7 +265,7 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto" }: { pl
           answers,
           sheet: state.sheet.filter((f) => f.source === "chat"),
           step: step.id,
-          context: readContext(step.id),
+          context: ctxRef.current ?? readContext(step.id),
         }),
       });
       const j = (await res.json().catch(() => ({}))) as Partial<PackageData> & { used?: number; error?: string };
@@ -252,7 +284,9 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto" }: { pl
 
   function reset() {
     if (!answers) return;
-    setState(ai ? aiOpening(step, answers, monthKey(), state?.used ?? 0) : openingState(answers, monthKey(), state?.used ?? 0));
+    const fresh = ai ? aiOpening(step, answers, monthKey(), state?.used ?? 0) : openingState(answers, monthKey(), state?.used ?? 0);
+    setState(fresh);
+    if (persist && ai) void saveStepAction(step.id, { messages: fresh.messages, sheet: fresh.sheet });
     setConfirmReset(false);
     setTyping(false);
   }
@@ -387,6 +421,11 @@ export default function ChatView({ plan, ai = false, stepId = "prodotto" }: { pl
               </div>
             ))}
           </dl>
+          {persist && ai && saveNote && (
+            <p className="ch-muted" role="status">
+              {saveNote === "saving" ? l({ it: "Salvo nel tuo account", en: "Saving to your account" }) : saveNote === "saved" ? l({ it: "Salvato nel tuo account", en: "Saved to your account" }) : l({ it: "Non riesco a salvare: la conversazione resta in questo browser.", en: "Could not save: the conversation stays in this browser." })}
+            </p>
+          )}
           <div className="ch-sheet-foot">
             {confirmReset ? (
               <>

@@ -11,7 +11,7 @@ export function hasConsent(appMetadata: unknown): boolean {
 
 // Le pagine dell'area personale richiedono il consenso. Pagine pubbliche, accesso, informative e
 // ritorni (Google, pagamenti) restano fuori, cosi' non si crea nessun giro senza uscita.
-const PROTECTED = ["/chat", "/percorso", "/progetti", "/abbonamento", "/impostazioni", "/questionario", "/salva"];
+const PROTECTED = ["/documenti", "/chat", "/percorso", "/progetti", "/abbonamento", "/impostazioni", "/questionario", "/salva"];
 
 export function consentRequiredFor(pathname: string, method: string): boolean {
   if (method !== "GET") return false;

@@ -11,5 +11,6 @@ export default async function Page({ params }: { params: Promise<{ step: string 
   await requireUser(`/chat/${step.id}`);
   const plan = await currentPlan();
   const ai = process.env.CHAT_AI_ENABLED === "true" && !!process.env.ANTHROPIC_API_KEY;
-  return <ChatView key={step.id} plan={plan} ai={ai} stepId={step.id} />;
+  const persist = process.env.CHAT_DB_ENABLED === "true";
+  return <ChatView key={step.id} plan={plan} ai={ai} stepId={step.id} persist={persist} />;
 }

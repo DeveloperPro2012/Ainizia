@@ -111,3 +111,8 @@
 .ch-steps a.on { color: #151414; background: var(--lp-orange); border-color: var(--lp-orange); }
 .ch-steps a.on b { border-color: #151414; }
 .ch-steps a:focus-visible { outline: 2px solid var(--lp-orange); outline-offset: 2px; }
+
+.ch-docs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ch-docs li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--lp-line); border-radius: 12px; }
+.ch-docs strong { display: block; color: var(--lp-bright); font-size: 16px; }
+.ch-docs small { color: var(--lp-soft); font-size: 13px; }

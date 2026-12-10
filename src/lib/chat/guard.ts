@@ -42,7 +42,27 @@ export async function takeMessages(userId: string, plan: Plan, count = 1): Promi
 }
 
 export function giveBack(userId: string, count = 1) {
+  if (process.env.CHAT_DB_ENABLED === "true") {
+    // Restituzione dei messaggi nel database: se fallisce, l'errore resta nel log e l'utente non perde l'uso.
+    void createAdminClient()
+      .rpc("chat_refund_message", { p_user: userId, p_count: count })
+      .then(({ error }) => {
+        if (error) console.error("chat: restituzione messaggi non riuscita", error.message);
+      });
+    return;
+  }
   const key = `${userId}:${monthKey()}`;
   const used = memory.get(key);
   if (used) memory.set(key, Math.max(0, used - count));
 }
+
+// Utente abilitato a usare i dati della chat (senza la parte AI): accesso, verifica del dispositivo, consenso.
+export async function chatUser(): Promise<User | null> {
+  const user = await getUser();
+  if (!user) return null;
+  if (requiresCode(user.app_metadata) && !(await hasVerifiedDevice(user.id))) return null;
+  if (!hasConsent(user.app_metadata)) return null;
+  return user;
+}
+
+export const dbEnabled = () => process.env.CHAT_DB_ENABLED === "true";

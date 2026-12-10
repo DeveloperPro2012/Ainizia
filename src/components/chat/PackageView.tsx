@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { saveProjectAction } from "@/app/actions/projects";
+import { saveDocumentAction } from "@/app/actions/chat-store";
 import { LIMIT_MSG } from "@/components/account/limits";
 import { useL } from "@/components/site/ui";
 import type { Answers } from "@/lib/questions";
@@ -50,6 +51,25 @@ export default function PackageView({ data, answers, plan, step, onBack }: { dat
     }
   }
 
+  async function saveDoc() {
+    setError("");
+    setBusy(true);
+    try {
+      const res = await saveDocumentAction(step.id, { name: data.name, document: data.document, technical: data.technical });
+      if (res.ok) {
+        window.location.assign("/documenti");
+        return;
+      }
+      setError("off" in res && res.off
+        ? l({ it: "Il salvataggio nell'account non è ancora attivo. Scarica il PDF per tenerlo.", en: "Saving to your account is not active yet. Download the PDF to keep it." })
+        : "error" in res ? res.error : l({ it: "Non sono riuscito a salvare. Riprova.", en: "Could not save. Try again." }));
+    } catch {
+      setError(l({ it: "Il server non risponde. Riprova.", en: "The server is not responding. Try again." }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function save() {
     setError("");
     setBusy(true);
@@ -87,6 +107,7 @@ export default function PackageView({ data, answers, plan, step, onBack }: { dat
         <div className="ch-pkg-actions">
           <button type="button" className="ch-btn" onClick={copy}>{copied ? l({ it: "Copiato", en: "Copied" }) : l({ it: "Copia il testo", en: "Copy the text" })}</button>
           <button type="button" className="ch-btn ch-btn-fill" onClick={downloadPdf} disabled={pdfBusy}>{pdfBusy ? l({ it: "Creo il PDF", en: "Creating PDF" }) : l({ it: "Scarica il PDF", en: "Download PDF" })}</button>
+          {!step.technical && <button type="button" className="ch-btn" onClick={saveDoc} disabled={busy}>{busy ? l({ it: "Salvo", en: "Saving" }) : l({ it: "Salva tra i documenti", en: "Save to documents" })}</button>}
           {step.technical && <button type="button" className="ch-btn" onClick={save} disabled={busy}>{busy ? l({ it: "Salvo", en: "Saving" }) : l({ it: "Salva nei miei progetti", en: "Save to my projects" })}</button>}
         </div>
       </div>
