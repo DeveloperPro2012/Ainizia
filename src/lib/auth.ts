@@ -14,7 +14,4 @@ export async function requireUser(next: string) {
   return user;
 }
 
-// Accetta solo percorsi interni, per evitare redirect verso altri siti.
-export function safeNext(next: string | null | undefined, fallback = "/progetti") {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
-}
+export { safeNext } from "./safe-next";
