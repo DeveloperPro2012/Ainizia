@@ -5,7 +5,7 @@ import { FAQ, STACKS } from "./data";
 import { BILLING_FAQ, PricingBody } from "./pricing";
 import type { L } from "./data";
 import { CountUp, Glyph, HighlightText, Reveal, useL, useSite } from "./ui";
-import { DotField, FinalCta, FloatChips, LogoMarquee, Particles, StackWindow, Terminal, Toasts } from "./widgets";
+import { DotField, FinalCta, FloatChips, LogoMarquee, Particles, StackWindow, Terminal } from "./widgets";
 
 const STACK_LOGO: Record<string, string> = {
   "sito-vetrina": "Astro",
@@ -168,7 +168,6 @@ export function HomeView() {
                     </li>
                   ))}
                 </ul>
-                <Toasts />
               </div>
             </div>
           </Reveal>

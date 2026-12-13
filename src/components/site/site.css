@@ -416,18 +416,21 @@
   border-color: var(--lp-bright);
 }
 
-/* Il "sole" in basso: semicerchio pieno, senza sfumature. */
+/* Luce diffusa dentro la trama: non e' una card sovrapposta, ma un punto
+   luminoso che si perde nei puntini del fondale. */
 .lp-sun {
   position: absolute;
   left: 50%;
-  bottom: 0;
+  bottom: -8px;
   z-index: 1;
-  width: min(520px, 70%);
-  height: 90px;
+  width: 2px;
+  height: 2px;
   transform: translateX(-50%);
-  background: #ffe9a8;
-  border-radius: 260px 260px 0 0;
-  opacity: 0.9;
+  border-radius: 50%;
+  background: #fff3bf;
+  box-shadow: 0 -12px 58px 34px rgba(255, 243, 191, 0.56), 0 10px 130px 74px rgba(255, 241, 178, 0.34);
+  opacity: 0.86;
+  filter: blur(2px);
 }
 
 /* ---------- Colonna centrale ---------- */
