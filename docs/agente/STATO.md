@@ -19,3 +19,10 @@ Fatto dopo (stesso ramo):
 - Utenti già esistenti (senza password): usare "Password dimenticata" una volta.
 
 Verifica di sicurezza e punti aperti (10 dicembre): vedi docs/VERIFICA-10-DIC.md
+
+## Siti scritti dall'agente (20 dic, branch siti-agente)
+- Pagina `/progetti/<id>/sito`: scelta stile (7 stili, 4 movimenti, riferimento libero), generazione del codice in streaming (`/api/site/generate`), anteprima in iframe con sandbox e CSP, modifiche a parole (2 messaggi), ultime 15 versioni, download.
+- Costi provvisori: sito nuovo 5 messaggi, modifica 2. Modello come la chat (Haiku Free, Sonnet Pro), ragionamento spento (`thinkingOff` in `src/lib/site/prompt.ts`: Sonnet "between_tools", Haiku "disabled"). Prova reale: 57-77 s, circa 10k token in uscita.
+- Sicurezza: il codice generato è codice di terzi. Difesa = CSP (solo font Google, three.js e GSAP da jsdelivr; niente connect, form, frame) + sandbox senza allow-same-origin. Pagina pubblica `/s/<indirizzo>` con CSP in intestazione, fascia "Segnala" e pagina `/segnala`. Interruttore `SITES_PUBLISH_ENABLED=true` (spento = nessuna pagina raggiungibile).
+- DA FARE prima di usarla: applicare `supabase/migrations/20261220100000_siti.sql` (tabelle project_sites, published_sites, site_reports). Finché non c'è, la route risponde "non ancora attiva" e non spende.
+- Aperto: dominio separato per le pagine pubbliche (oggi stesso dominio ma origine opaca), moderazione delle segnalazioni, piano per la pubblicazione, immagini (oggi solo disegnate in SVG/CSS/canvas).

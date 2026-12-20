@@ -4,7 +4,8 @@ const nextConfig = {
   async headers() {
     return [
       {
-        source: "/:path*",
+        // Le pagine pubblicate (/s/...) hanno le loro intestazioni (policy con sandbox): qui si escludono.
+        source: "/((?!s/).*)",
         headers: [
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },

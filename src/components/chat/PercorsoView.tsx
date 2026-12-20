@@ -28,6 +28,7 @@ export default function PercorsoView({ project, projects, progress }: { project:
           <p>{l({ it: "Sette step, dal prodotto al pitch. Puoi aprirli nell'ordine che vuoi: quello consigliato parte dal Prodotto.", en: "Seven steps, from product to pitch. Open them in any order: the suggested one starts with Product." })}</p>
         </div>
         <div className="ch-head-actions">
+          <a className="ch-btn ch-btn-fill" href={`/progetti/${project.id}/sito`}>{l({ it: "Costruisci il sito", en: "Build the site" })}</a>
           <a className="ch-btn" href={`/progetti/${project.id}`}>{l({ it: "Apri il progetto", en: "Open the project" })}</a>
           <a className="ch-btn" href="/questionario">{l({ it: "Nuovo progetto", en: "New project" })}</a>
         </div>
