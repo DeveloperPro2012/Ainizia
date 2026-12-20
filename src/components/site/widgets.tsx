@@ -42,19 +42,21 @@ export function DotField() {
     const canvas = ref.current;
     const parent = canvas?.parentElement;
     if (!canvas || !parent) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
     const STEP = 6;
     const RADIUS = 120;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let w = 0;
     let h = 0;
     let dpr = 1;
-    let mx = -1000;
-    let my = -1000;
-    let strength = 0;
-    let target = 0;
+    let mx = 0;
+    let my = 0;
+    let strength = reducedMotion ? 0.34 : 0.28;
+    let target = strength;
+    let pointerInside = false;
+    let phase = 0;
     let raf = 0;
     let bg = "#ffd60a";
 
@@ -68,6 +70,10 @@ export function DotField() {
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
       bg = getComputedStyle(parent).backgroundColor || bg;
+      if (!pointerInside) {
+        mx = w * 0.5;
+        my = h * 0.8;
+      }
     };
 
     const draw = () => {
@@ -104,38 +110,50 @@ export function DotField() {
     };
 
     const loop = () => {
+      if (!pointerInside && !reducedMotion) {
+        phase += 0.018;
+        mx = w * (0.5 + Math.sin(phase) * 0.17);
+        my = h * (0.79 + Math.cos(phase * 0.7) * 0.045);
+        target = 0.26 + Math.sin(phase * 1.4) * 0.08;
+      }
       strength += (target - strength) * 0.14;
       draw();
-      if (Math.abs(target - strength) > 0.005 || target > 0) raf = requestAnimationFrame(loop);
-      else {
-        strength = 0;
-        draw();
-        raf = 0;
-      }
+      if (!reducedMotion) raf = requestAnimationFrame(loop);
+      else raf = 0;
     };
     const kick = () => {
       if (!raf) raf = requestAnimationFrame(loop);
     };
 
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: PointerEvent | MouseEvent) => {
       const r = parent.getBoundingClientRect();
       mx = e.clientX - r.left;
       my = e.clientY - r.top;
+      pointerInside = true;
       target = 1;
       kick();
     };
     const onLeave = () => {
-      target = 0;
+      pointerInside = false;
+      target = 0.28;
       kick();
     };
 
     resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(parent);
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
+    ro?.observe(parent);
+    if (!ro) window.addEventListener("resize", resize);
+    parent.addEventListener("pointermove", onMove);
+    parent.addEventListener("pointerleave", onLeave);
     parent.addEventListener("mousemove", onMove);
     parent.addEventListener("mouseleave", onLeave);
+    if (reducedMotion) draw();
+    else kick();
     return () => {
-      ro.disconnect();
+      ro?.disconnect();
+      if (!ro) window.removeEventListener("resize", resize);
+      parent.removeEventListener("pointermove", onMove);
+      parent.removeEventListener("pointerleave", onLeave);
       parent.removeEventListener("mousemove", onMove);
       parent.removeEventListener("mouseleave", onLeave);
       cancelAnimationFrame(raf);

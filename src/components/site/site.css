@@ -419,18 +419,7 @@
 /* Luce diffusa dentro la trama: non e' una card sovrapposta, ma un punto
    luminoso che si perde nei puntini del fondale. */
 .lp-sun {
-  position: absolute;
-  left: 50%;
-  bottom: -8px;
-  z-index: 1;
-  width: 2px;
-  height: 2px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: #fff3bf;
-  box-shadow: 0 -12px 58px 34px rgba(255, 243, 191, 0.56), 0 10px 130px 74px rgba(255, 241, 178, 0.34);
-  opacity: 0.86;
-  filter: blur(2px);
+  display: none;
 }
 
 /* ---------- Colonna centrale ---------- */
@@ -1911,7 +1900,13 @@
 }
 
 .lp-sun {
-  background: var(--lp-bright);
+  display: none;
+}
+
+/* La luce e' parte del fondale: non esiste nessuna forma bianca sovrapposta.
+   Il gradiente radiale e' richiesto qui per riprodurre il bagliore puntinato del riferimento. */
+.lp-hero {
+  background-image: radial-gradient(ellipse 42% 27% at 50% 100%, rgba(255, 250, 212, .96) 0%, rgba(255, 239, 137, .52) 31%, rgba(255, 214, 10, 0) 76%), var(--lp-dots);
 }
 
 .lp-btn-light {
