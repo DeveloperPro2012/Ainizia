@@ -5,7 +5,7 @@ import { FAQ, STACKS } from "./data";
 import { BILLING_FAQ, PricingBody } from "./pricing";
 import type { L } from "./data";
 import { CountUp, Glyph, HighlightText, Reveal, useL, useSite } from "./ui";
-import { DotField, FinalCta, FloatChips, LogoMarquee, Particles, StackWindow, Terminal } from "./widgets";
+import { FinalCta, FloatChips, LogoMarquee, Particles, StackWindow, Terminal } from "./widgets";
 
 const STACK_LOGO: Record<string, string> = {
   "sito-vetrina": "Astro",
@@ -65,7 +65,6 @@ export function HomeView() {
     <>
       <section className="lp-hero">
         <Particles />
-        <DotField />
         <FloatChips />
         <div className="lp-hero-inner">
           <h1>{l({ it: "Tutte le scelte tecniche del tuo prodotto, prese prima di scrivere una riga.", en: "Every technical choice for your product, made before you write a line." })}</h1>
