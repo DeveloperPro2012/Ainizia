@@ -68,7 +68,7 @@ function LogoRow({
   );
 }
 
-function Arrow({ dir = "right" }: { dir?: "left" | "right" }) {
+export function Arrow({ dir = "right" }: { dir?: "left" | "right" }) {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {dir === "right" ? (
@@ -211,7 +211,7 @@ function CopyButton({ text, label, primary }: { text: string; label: string; pri
   );
 }
 
-function BrandLogo({ inverse = false }: { inverse?: boolean }) {
+export function BrandLogo({ inverse = false }: { inverse?: boolean }) {
   return (
     <span className={inverse ? "brand-logo brand-logo-inverse" : "brand-logo"}>
       <img className="brand-icon" src="/ainizia-icon-dark.png" alt="" />
@@ -220,7 +220,7 @@ function BrandLogo({ inverse = false }: { inverse?: boolean }) {
   );
 }
 
-function Shell({ children, report = false }: { children: ReactNode; report?: boolean }) {
+export function Shell({ children, report = false }: { children: ReactNode; report?: boolean }) {
   return (
     <div className={report ? "stage stage-report" : "stage"}>
       <div className={report ? "win win-report" : "win"}>
@@ -235,7 +235,7 @@ function Shell({ children, report = false }: { children: ReactNode; report?: boo
   );
 }
 
-function QMark({ text, label, id }: { text: string; label: string; id: string }) {
+export function QMark({ text, label, id }: { text: string; label: string; id: string }) {
   return (
     <>
       <button type="button" className="qmark" aria-describedby={id} aria-label={`Cosa significa: ${label}`}>

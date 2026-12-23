@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { briefFields } from "@/lib/chat/brief";
+import { isSiteQuestionnaire, siteBriefFields } from "@/lib/site/questions";
 import { MODELS, estimateCost } from "@/lib/chat/agent-core";
 import { authorize, dbEnabled, giveBack, takeMessages } from "@/lib/chat/guard";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -67,7 +68,8 @@ export async function POST(request: Request) {
         const { data } = await createAdminClient().from("chat_conversations").select("step, sheet").eq("project_id", project.id);
         extra = (data ?? []).flatMap((r) => cleanStoredSheet(r.sheet).filter((f) => f.source === "chat")).slice(0, 40);
       }
-      system = buildSiteSystem(style, briefFields(project.answers), extra, pickTwist(Math.floor(Math.random() * 1_000_000)), project.name);
+      const brief = isSiteQuestionnaire(project.answers) ? siteBriefFields(project.answers) : briefFields(project.answers);
+      system = buildSiteSystem(style, brief, extra, pickTwist(Math.floor(Math.random() * 1_000_000)), project.name);
     }
   } catch {
     giveBack(user.id, cost);
