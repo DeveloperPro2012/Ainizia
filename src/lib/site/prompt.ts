@@ -31,8 +31,8 @@ export const SCROLLTRIGGER_URL = "https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/
 
 const TECH = `Regole tecniche (obbligatorie):
 - Un solo file HTML completo: <!doctype html>, <html lang>, <head> con <title> e <meta name="description">, <meta name="viewport">, e <body>. CSS in un <style>, JavaScript in uno <script>. Nessun altro file.
-- Dall'esterno puoi caricare SOLO: font da Google Fonts (link a fonts.googleapis.com), three.js ${THREE_URL} (con importmap; addons in ${THREE_ADDONS}), GSAP ${GSAP_URL} e ScrollTrigger ${SCROLLTRIGGER_URL}. Niente altro: né immagini, né video, né altre librerie, né fetch/XMLHttpRequest, né moduli di altri domini.
-- Niente foto. Le immagini si disegnano: SVG in linea, CSS, canvas o WebGL. Mai segnaposto grigi o immagini rotte.
+- Dall'esterno puoi caricare SOLO: font da Google Fonts (link a fonts.googleapis.com), immagini HTTPS da images.unsplash.com, three.js ${THREE_URL} (con importmap; addons in ${THREE_ADDONS}), GSAP ${GSAP_URL} e ScrollTrigger ${SCROLLTRIGGER_URL}. Niente altro: né video, né altre librerie, né fetch/XMLHttpRequest, né moduli di altri domini.
+- Per l'immagine principale puoi usare una foto editoriale pertinente da images.unsplash.com. Usala con object-fit: cover e un velo CSS leggibile; se non è davvero pertinente, disegna la scena con SVG, CSS, canvas o WebGL. Mai segnaposto grigi o immagini rotte.
 - Niente <form> che invia dati: per i contatti usa solo link mailto:, tel: o https://wa.me/ e SOLO con i recapiti forniti nei dati. Se un recapito manca, scrivi un segnaposto visibile tra parentesi quadre, per esempio [tuo numero], così si vede che va completato.
 - Non inventare testimonianze, numeri, prezzi, premi, indirizzi, nomi di clienti, citazioni di stampa. Se serve un dato che non c'è, usa un segnaposto tra parentesi quadre.
 - Responsive da 360 px a schermi larghi. Contrasto leggibile (WCAG AA), elementi cliccabili di almeno 44 px, focus visibile, struttura con <header>, <main>, <section>, <footer>, un solo <h1>.
@@ -44,6 +44,13 @@ const TECH = `Regole tecniche (obbligatorie):
 const IDENTITY = `Sei un art director e sviluppatore front-end. Costruisci da zero il sito (una pagina sola, una landing page) per il progetto descritto nei dati. Scrivi i testi in italiano, con frasi brevi e concrete, pensate per chi non è del mestiere.
 Non esiste un template: ogni sito deve avere una identità riconoscibile e diversa dagli altri. Evita il look "da generatore": hero centrato con titolo e due pulsanti, tre card identiche con icone, fondo bianco con blob colorati, font Inter/Roboto/Arial. Scegli tu caratteri, palette, ritmo e composizione, in coerenza con lo stile richiesto. Ogni sezione deve esistere perché serve al visitatore (cos'è, per chi, perché fidarsi, cosa fare adesso), non per riempire.`;
 
+const IMMERSIVE_FRAME = `Direzione obbligatoria per lo stile Immersivo:
+- Apri con una scena hero che occupa quasi tutta la prima schermata. Sotto deve esserci un'immagine o un'illustrazione ambientale vera, non un riquadro ornamentale; applica un velo scuro o caldo solo quanto basta per leggere il testo.
+- In alto sovrapponi una barra di navigazione bianca: marchio essenziale a sinistra, navigazione raccolta in una pillola chiara al centro e azione principale scura a destra. Su mobile la barra diventa compatta con menu hamburger.
+- Il messaggio hero è enorme e netto, con una breve riga di contesto, non un testo promozionale generico. Usa il viola brillante per l'azione principale e, se serve, per una sola riga di enfasi. Non usare sfumature.
+- Al bordo inferiore dell'hero inserisci un pannello funzionale bianco, largo e arrotondato: contiene da tre a cinque campi o scorciatoie pertinenti all'attività. Per un viaggio può essere una ricerca; per un professionista una richiesta di contatto; per un servizio una configurazione o una selezione. Deve essere usabile, non una finta barra decorativa.
+- Mantieni la composizione ampia, luminosa e premium. Non riusare marchi, testi, icone proprietarie o nomi del riferimento: adatta la struttura al progetto nei dati.`;
+
 const line = (f: SheetField) => `- ${clip(f.label, 80)}: ${clip(f.value, 400)}`;
 
 export function buildSiteSystem(style: SiteStyle, brief: SheetField[], extra: SheetField[], twist: string, name: string): string {
@@ -51,6 +58,7 @@ export function buildSiteSystem(style: SiteStyle, brief: SheetField[], extra: Sh
     IDENTITY,
     TECH,
     `Stile richiesto: ${moodBrief(style.mood)}\nMovimento: ${motionBrief(style.motion)}`,
+    style.mood === "immersive" ? IMMERSIVE_FRAME : "",
     style.reference ? `Riferimento indicato dall'utente (ispirati allo spirito, non copiare): ${clip(style.reference, 300)}` : "",
     style.notes ? `Altre indicazioni dell'utente: ${clip(style.notes, 500)}` : "",
     `Spunto creativo di questa versione (usalo come punto di partenza, adattalo): ${twist}`,

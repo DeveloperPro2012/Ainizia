@@ -4,6 +4,12 @@
 export type Choice = { id: string; label: string; hint: string; brief: string };
 
 export const MOODS: Choice[] = [
+  {
+    id: "immersive",
+    label: "Immersivo",
+    hint: "Una grande scena, navigazione sospesa, invito all'azione in primo piano.",
+    brief: "Immersivo e premium: una scena visiva a tutta altezza, navigazione bianca sospesa, tipografia enorme, una tinta viola brillante per l'azione principale e un pannello funzionale sovrapposto al bordo inferiore dell'hero. L'immagine non è decorazione: deve raccontare il mondo dell'attività.",
+  },
   { id: "minimal", label: "Minimal", hint: "Poche cose, molto spazio, testo curato.", brief: "Minimale: molto spazio vuoto, tipografia curata e grande, una sola tinta d'accento, nessun elemento superfluo." },
   { id: "bold", label: "Audace", hint: "Grande, grafico, contrasti forti.", brief: "Audace e grafico: titoli enormi, contrasti forti, blocchi di colore netti, composizione asimmetrica." },
   { id: "game", label: "Da gioco", hint: "Colori pieni, blocchi, stile videogioco.", brief: "Stile videogioco in chiave Roblox: colori saturi piatti, forme a blocchi, bordi spessi, ombre dure, font tondo e pesante, elementi da interfaccia di gioco (pulsanti Play, barre di livello, punteggi), movimenti a scatti." },
@@ -22,7 +28,7 @@ export const MOTIONS: Choice[] = [
 
 export type SiteStyle = { mood: string; motion: string; reference: string; notes: string };
 
-export const DEFAULT_STYLE: SiteStyle = { mood: "minimal", motion: "light", reference: "", notes: "" };
+export const DEFAULT_STYLE: SiteStyle = { mood: "immersive", motion: "light", reference: "", notes: "" };
 
 const clip = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, n);
 const pick = (list: Choice[], v: unknown, fallback: string) => (typeof v === "string" && list.some((c) => c.id === v) ? v : fallback);

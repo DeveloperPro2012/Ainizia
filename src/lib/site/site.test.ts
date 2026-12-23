@@ -10,7 +10,7 @@ const page = (body: string, head = "") =>
 
 test("stile: valori ignoti tornano ai predefiniti, testi tagliati", () => {
   const s = cleanStyle({ mood: "boh", motion: "threed", reference: "x".repeat(900), notes: 5 });
-  assert.equal(s.mood, "minimal");
+  assert.equal(s.mood, "immersive");
   assert.equal(s.motion, "threed");
   assert.equal(s.reference.length, 300);
   assert.equal(s.notes, "5");

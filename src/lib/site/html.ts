@@ -15,7 +15,7 @@ export const SITE_CSP_BASE = [
   "script-src 'unsafe-inline' https://cdn.jsdelivr.net",
   "style-src 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
   "font-src https://fonts.gstatic.com https://cdn.jsdelivr.net data:",
-  "img-src data: blob:",
+  "img-src data: blob: https://images.unsplash.com",
   "media-src data: blob:",
   "connect-src https://cdn.jsdelivr.net data: blob:",
   "worker-src blob:",
